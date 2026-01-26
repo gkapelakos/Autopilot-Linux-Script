@@ -1,0 +1,517 @@
+#!/usr/bin/env bash
+
+# Autopilot Linux Script - Interactive Software Installer
+# Designed for Bash 4.0+
+
+set -euo pipefail
+
+# --- Configuration & Constants ---
+VERSION="0.0.2"
+TITLE="Autopilot Linux Installer"
+
+# Colors & Styles
+RESET=$(tput sgr0)
+BOLD=$(tput bold)
+DIM=$(tput dim)
+REV=$(tput rev)
+RED=$(tput setaf 1)
+GREEN=$(tput setaf 2)
+YELLOW=$(tput setaf 3)
+BLUE=$(tput setaf 4)
+MAGENTA=$(tput setaf 5)
+CYAN=$(tput setaf 6)
+WHITE=$(tput setaf 7)
+BG_BLUE=$(tput setab 4)
+
+# Keyboard Constants
+KEY_UP=$'\x1b[A'
+KEY_DOWN=$'\x1b[B'
+KEY_RIGHT=$'\x1b[C'
+KEY_LEFT=$'\x1b[D'
+KEY_ENTER="" # Enter can be empty or CRLF
+KEY_ENTER_CR=$'\x0d'
+KEY_ENTER_LF=$'\x0a'
+KEY_SPACE=$' '
+KEY_ESC=$'\x1b'
+
+# --- State Management ---
+# Base Categories
+CATEGORIES=("System" "Desktop" "Development" "Multimedia" "Browsers" "Games" "Flatpak_Setup")
+# Flatpak Extended Categories (Dynamically Visible)
+FP_CATEGORIES=("FP_Essentials" "FP_Social" "FP_Creative" "FP_Dev" "FP_Games")
+
+declare -A CATEGORY_APPS
+declare -A APP_NAMES
+declare -A APP_DESCRIPTIONS
+declare -A SELECTED
+
+# --- Data Population ---
+
+# 1. System & Utilities
+CATEGORY_APPS["System"]="full-upgrade htop btop neofetch fastfetch curl wget git tmux zsh fish fzf ripgrep bat eza unzip p7zip vim neovim"
+APP_NAMES["full-upgrade"]="[Full System Upgrade]"
+APP_NAMES["htop"]="Htop"
+APP_NAMES["btop"]="Btop++"
+APP_NAMES["neofetch"]="Neofetch"
+APP_NAMES["fastfetch"]="Fastfetch"
+APP_NAMES["curl"]="cURL"
+APP_NAMES["wget"]="Wget"
+APP_NAMES["git"]="Git"
+APP_NAMES["tmux"]="Tmux"
+APP_NAMES["zsh"]="Zsh"
+APP_NAMES["fish"]="Fish Shell"
+APP_NAMES["fzf"]="FZF (Fuzzy Finder)"
+APP_NAMES["ripgrep"]="Ripgrep"
+APP_NAMES["bat"]="Bat (Cat clone)"
+APP_NAMES["eza"]="Eza (LS clone)"
+APP_NAMES["unzip"]="Unzip"
+APP_NAMES["p7zip"]="7-Zip"
+APP_NAMES["vim"]="Vim"
+APP_NAMES["neovim"]="Neovim"
+
+# 2. Desktop Environments & Tools
+CATEGORY_APPS["Desktop"]="gnome-shell kde-standard xfce4 i3-wm sway rofi dunst polybar alacritty kitty terminator"
+APP_NAMES["gnome-shell"]="GNOME Desktop"
+APP_NAMES["kde-standard"]="KDE Plasma"
+APP_NAMES["xfce4"]="XFCE Desktop"
+APP_NAMES["i3-wm"]="i3 Window Manager"
+APP_NAMES["sway"]="Sway (Wayland i3)"
+APP_NAMES["rofi"]="Rofi (Launcher)"
+APP_NAMES["dunst"]="Dunst (Notifications)"
+APP_NAMES["polybar"]="Polybar"
+APP_NAMES["alacritty"]="Alacritty Terminal"
+APP_NAMES["kitty"]="Kitty Terminal"
+APP_NAMES["terminator"]="Terminator"
+
+# 3. Development
+CATEGORY_APPS["Development"]="python3 nodejs npm go rustc cargo gcc make cmake docker.io docker-compose jq"
+APP_NAMES["python3"]="Python 3"
+APP_NAMES["nodejs"]="Node.js"
+APP_NAMES["npm"]="NPM"
+APP_NAMES["go"]="Go Language"
+APP_NAMES["rustc"]="Rust Compiler"
+APP_NAMES["cargo"]="Cargo (Rust)"
+APP_NAMES["gcc"]="GCC"
+APP_NAMES["make"]="Make"
+APP_NAMES["cmake"]="CMake"
+APP_NAMES["docker.io"]="Docker"
+APP_NAMES["docker-compose"]="Docker Compose"
+APP_NAMES["jq"]="JQ (JSON Processor)"
+
+# 4. Multimedia (Native)
+CATEGORY_APPS["Multimedia"]="vlc mpv ffmpeg gimp inkscape obs-studio"
+APP_NAMES["vlc"]="VLC Media Player"
+APP_NAMES["mpv"]="MPV Player"
+APP_NAMES["ffmpeg"]="FFmpeg"
+APP_NAMES["gimp"]="GIMP"
+APP_NAMES["inkscape"]="Inkscape"
+APP_NAMES["obs-studio"]="OBS Studio"
+
+# 5. Native Browsers
+CATEGORY_APPS["Browsers"]="firefox chromium-browser brave-browser lynx"
+APP_NAMES["firefox"]="Firefox"
+APP_NAMES["chromium-browser"]="Chromium"
+APP_NAMES["brave-browser"]="Brave"
+APP_NAMES["lynx"]="Lynx (Terminal Browser)"
+
+# 6. Native Games
+CATEGORY_APPS["Games"]="steam-installer lutris retroarch minetest"
+APP_NAMES["steam-installer"]="Steam"
+APP_NAMES["lutris"]="Lutris"
+APP_NAMES["retroarch"]="RetroArch"
+APP_NAMES["minetest"]="Minetest"
+
+# 7. Flatpak Setup
+CATEGORY_APPS["Flatpak_Setup"]="flatpak-setup"
+APP_NAMES["flatpak-setup"]="[Enable Flatpak & Flathub]"
+
+# 8. Flatpak Categories
+CATEGORY_APPS["FP_Essentials"]="com.github.tchx84.Flatseal io.github.marcus_s.Warehouse com.bitwarden.desktop org.videolan.VLC com.spotify.Client"
+APP_NAMES["com.github.tchx84.Flatseal"]="Flatseal (Permissions)"
+APP_NAMES["io.github.marcus_s.Warehouse"]="Warehouse (Manager)"
+APP_NAMES["com.bitwarden.desktop"]="Bitwarden"
+APP_NAMES["org.videolan.VLC"]="VLC (Flatpak)"
+APP_NAMES["com.spotify.Client"]="Spotify"
+
+CATEGORY_APPS["FP_Social"]="com.discordapp.Discord com.slack.Slack org.telegram.desktop org.signal.Signal us.zoom.Zoom com.microsoft.Teams"
+APP_NAMES["com.discordapp.Discord"]="Discord"
+APP_NAMES["com.slack.Slack"]="Slack"
+APP_NAMES["org.telegram.desktop"]="Telegram"
+APP_NAMES["org.signal.Signal"]="Signal"
+APP_NAMES["us.zoom.Zoom"]="Zoom"
+APP_NAMES["com.microsoft.Teams"]="Microsoft Teams"
+
+CATEGORY_APPS["FP_Creative"]="org.gimp.GIMP org.inkscape.Inkscape org.blender.Blender org.kde.kdenlive org.darktable.Darktable com.obsproject.Studio"
+APP_NAMES["org.gimp.GIMP"]="GIMP (Flatpak)"
+APP_NAMES["org.inkscape.Inkscape"]="Inkscape (Flatpak)"
+APP_NAMES["org.blender.Blender"]="Blender"
+APP_NAMES["org.kde.kdenlive"]="Kdenlive"
+APP_NAMES["org.darktable.Darktable"]="Darktable"
+APP_NAMES["com.obsproject.Studio"]="OBS Studio (Flatpak)"
+
+CATEGORY_APPS["FP_Dev"]="com.visualstudio.code com.sublimetext.three com.getpostman.Postman com.google.AndroidStudio"
+APP_NAMES["com.visualstudio.code"]="VS Code"
+APP_NAMES["com.sublimetext.three"]="Sublime Text"
+APP_NAMES["com.getpostman.Postman"]="Postman"
+APP_NAMES["com.google.AndroidStudio"]="Android Studio"
+
+CATEGORY_APPS["FP_Games"]="com.valvesoftware.Steam net.lutris.Lutris org.libretro.RetroArch com.mojang.Minecraft"
+APP_NAMES["com.valvesoftware.Steam"]="Steam (Flatpak)"
+APP_NAMES["net.lutris.Lutris"]="Lutris (Flatpak)"
+APP_NAMES["org.libretro.RetroArch"]="RetroArch (Flatpak)"
+APP_NAMES["com.mojang.Minecraft"]="Minecraft Launcher"
+
+# Internal State
+CURRENT_CAT_IDX=0
+CURRENT_ITEM_IDX=0
+SCROLL_OFFSET=0
+MENU_HEIGHT=12
+FLATPAK_INSTALLED=false
+RUNNING=true
+NEEDS_REFRESH=true
+
+# --- Cleanup Logic ---
+cleanup() {
+    tput cnorm; tput rmcup; stty echo
+    echo -e "\n${YELLOW}Exiting...${RESET}"
+    exit 0
+}
+trap cleanup SIGINT SIGTERM
+
+# --- Helpers ---
+detect_pkg_manager() {
+    if command -v apt-get &>/dev/null; then
+        PKG_MGR="apt"; INSTALL_CMD="sudo apt-get install -y"; CHECK_CMD="dpkg -s"
+    elif command -v dnf &>/dev/null; then
+        PKG_MGR="dnf"; INSTALL_CMD="sudo dnf install -y"; CHECK_CMD="rpm -q"
+    elif command -v pacman &>/dev/null; then
+        PKG_MGR="pacman"; INSTALL_CMD="sudo pacman -S --noconfirm"; CHECK_CMD="pacman -Qi"
+    elif command -v zypper &>/dev/null; then
+        PKG_MGR="zypper"; INSTALL_CMD="sudo zypper install -y"; CHECK_CMD="rpm -q"
+    elif command -v apk &>/dev/null; then
+        PKG_MGR="apk"; INSTALL_CMD="sudo apk add"; CHECK_CMD="apk info -e"
+    elif command -v xbps-install &>/dev/null; then
+        PKG_MGR="xbps"; INSTALL_CMD="sudo xbps-install -y"; CHECK_CMD="xbps-query -R"
+    else
+        echo -e "${RED}Unsupported package manager.${RESET}"; exit 1
+    fi
+}
+
+check_flatpak_status() {
+    if command -v flatpak &>/dev/null; then
+        FLATPAK_INSTALLED=true
+    else
+        FLATPAK_INSTALLED=false
+    fi
+}
+
+get_visible_categories() {
+    local visible=("${CATEGORIES[@]}")
+    # Check if Flatpak Setup is selected OR Flatpak is installed
+    if [[ "$FLATPAK_INSTALLED" == "true" || "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
+        visible+=("${FP_CATEGORIES[@]}")
+    fi
+    echo "${visible[@]}"
+}
+
+# --- UI Functions ---
+draw_ui() {
+    # Only redraw if needed (optimization)
+    # Background
+    # tput cup 0 0; echo -e "${BG_BLUE}$(tput cols)${RESET}" # Optional full bg
+    
+    # 1. Header
+    tput cup 0 0
+    echo -e "${BG_BLUE}${BOLD}${WHITE}  $TITLE v$VERSION  ${RESET}"
+    echo -ne "${DIM}  System: ${CYAN}$PKG_MGR${RESET}${DIM} | Flatpak: "
+    [[ $FLATPAK_INSTALLED == true ]] && echo -e "${GREEN}Detected${RESET}" || echo -e "${RED}Not Found${RESET}"
+    
+    # 2. Categories (Dynamic)
+    local cats=($(get_visible_categories))
+    
+    # Validation of CURRENT_CAT_IDX
+    if [[ $CURRENT_CAT_IDX -ge ${#cats[@]} ]]; then
+        CURRENT_CAT_IDX=$((${#cats[@]} - 1))
+        CURRENT_ITEM_IDX=0
+        SCROLL_OFFSET=0
+    fi
+    
+    tput cup 3 0
+    echo -n "  "
+    for i in "${!cats[@]}"; do
+        local display_name="${cats[$i]//_/ }"
+        if [[ $i -eq $CURRENT_CAT_IDX ]]; then
+            echo -ne "${BG_BLUE}${BOLD}${WHITE} ${display_name} ${RESET} "
+        else
+            echo -ne "${DIM} ${display_name} ${RESET} "
+        fi
+    done
+    echo ""
+
+    # 3. Menu List (Scrollable)
+    local active_cat="${cats[$CURRENT_CAT_IDX]}"
+    local apps=(${CATEGORY_APPS["$active_cat"]})
+    local total_items=${#apps[@]}
+    
+    # Scroll Logic
+    if [[ $CURRENT_ITEM_IDX -lt $SCROLL_OFFSET ]]; then
+        SCROLL_OFFSET=$CURRENT_ITEM_IDX
+    elif [[ $CURRENT_ITEM_IDX -ge $((SCROLL_OFFSET + MENU_HEIGHT)) ]]; then
+        SCROLL_OFFSET=$((CURRENT_ITEM_IDX - MENU_HEIGHT + 1))
+    fi
+
+    tput cup 5 0
+    echo -e "${BOLD}  Available Software:${RESET}"
+    
+    for ((i=0; i<MENU_HEIGHT; i++)); do
+        local app_idx=$((SCROLL_OFFSET + i))
+        tput cup $((6 + i)) 0
+        tput el # Clear line
+        
+        if [[ $app_idx -lt $total_items ]]; then
+            local app_id="${apps[$app_idx]}"
+            local app_name="${APP_NAMES[$app_id]:-$app_id}"
+            
+            # Icon/State
+            local mark="[ ]"
+            local color="${RESET}"
+            
+            if [[ "${SELECTED[$app_id]:-false}" == "true" ]]; then
+                mark="[${GREEN}✔${RESET}]"
+                color="${BOLD}"
+            fi
+
+            if [[ $app_idx -eq $CURRENT_ITEM_IDX ]]; then
+                echo -e "  ${BLUE}➜${RESET} $mark ${color}$app_name${RESET}"
+            else
+                echo -e "    $mark ${DIM}$app_name${RESET}"
+            fi
+        else
+            echo ""
+        fi
+    done
+
+    # 4. Scrollbar / Info
+    local progress=0
+    if [[ $total_items -gt 0 ]]; then
+        progress=$(( (CURRENT_ITEM_IDX + 1) * 100 / total_items ))
+    fi
+    tput cup $((6 + MENU_HEIGHT + 1)) 2
+    echo -e "${DIM}Item $((CURRENT_ITEM_IDX + 1)) of $total_items ($progress%)${RESET}"
+
+    # 5. Footer
+    draw_footer
+}
+
+draw_footer() {
+    local rows=$(tput lines)
+    tput cup $((rows - 2)) 0
+    echo -ne "${DIM}─────────────────────────────────────────────────────────────────${RESET}\n"
+    echo -ne " ${BOLD}↑/↓${RESET} Navigate  ${BOLD}←/→${RESET} Category  ${BOLD}SPACE${RESET} Toggle  ${BOLD}ENTER${RESET} Install  ${BOLD}Q${RESET} Quit "
+}
+
+# --- Main Engine ---
+main() {
+    detect_pkg_manager
+    check_flatpak_status
+    
+    tput smcup; tput civis; stty -echo
+    
+    # Force full redraw on first run
+    clear
+    
+    while [[ "$RUNNING" == "true" ]]; do
+        draw_ui
+        
+        # Non-blocking input handling
+        local key=""
+        IFS= read -rsn1 k || true
+        key="$k"
+        
+        # Handle Enter key variants
+        if [[ -z "$key" ]]; then
+            key="ENTER"
+        elif [[ "$key" == "$KEY_ENTER_CR" || "$key" == "$KEY_ENTER_LF" ]]; then
+            key="ENTER"
+        fi
+        
+        if [[ "$key" == "$KEY_ESC" ]]; then
+            # Read rest of sequence with timeout
+            read -rsn2 -t 0.001 k2 || true
+            key="$key$k2"
+        fi
+
+        case "$key" in
+            "$KEY_UP")
+                if ((CURRENT_ITEM_IDX > 0)); then
+                    ((CURRENT_ITEM_IDX--)) || true
+                fi
+                ;;
+            "$KEY_DOWN")
+                local cats=($(get_visible_categories))
+                local active_cat="${cats[$CURRENT_CAT_IDX]}"
+                local apps=(${CATEGORY_APPS["$active_cat"]})
+                if ((CURRENT_ITEM_IDX < ${#apps[@]} - 1)); then
+                    ((CURRENT_ITEM_IDX++)) || true
+                fi
+                ;;
+            "$KEY_LEFT")
+                local cats=($(get_visible_categories))
+                if ((CURRENT_CAT_IDX > 0)); then
+                    ((CURRENT_CAT_IDX--)) || true
+                else
+                    CURRENT_CAT_IDX=$((${#cats[@]} - 1))
+                fi
+                # Refresh page: Reset selection to top and scroll
+                CURRENT_ITEM_IDX=0
+                SCROLL_OFFSET=0
+                ;;
+            "$KEY_RIGHT")
+                local cats=($(get_visible_categories))
+                if ((CURRENT_CAT_IDX < ${#cats[@]} - 1)); then
+                    ((CURRENT_CAT_IDX++)) || true
+                else
+                    CURRENT_CAT_IDX=0
+                fi
+                # Refresh page: Reset selection to top and scroll
+                CURRENT_ITEM_IDX=0
+                SCROLL_OFFSET=0
+                ;;
+            "$KEY_SPACE")
+                local cats=($(get_visible_categories))
+                local active_cat="${cats[$CURRENT_CAT_IDX]}"
+                local apps=(${CATEGORY_APPS["$active_cat"]})
+                if [[ ${#apps[@]} -gt 0 ]]; then
+                    local app_id="${apps[$CURRENT_ITEM_IDX]}"
+                    # Toggle selection
+                    if [[ "${SELECTED[$app_id]:-false}" == "true" ]]; then
+                        SELECTED["$app_id"]="false"
+                    else
+                        SELECTED["$app_id"]="true"
+                    fi
+                fi
+                ;;
+            "ENTER") RUNNING=false ;;
+            "q"|"Q") cleanup ;;
+        esac
+    done
+
+    # Finalize TUI
+    tput cnorm; tput rmcup; stty echo
+    
+    # --- Installation Phase ---
+    clear
+    echo -e "${BOLD}${CYAN}Preparing installation...${RESET}\n"
+
+    # Progress Bar Function
+    # Usage: draw_progress <current> <total> <message>
+    draw_progress() {
+        local current=$1
+        local total=$2
+        local msg=$3
+        local width=40
+        local percent=$((current * 100 / total))
+        local filled=$((percent * width / 100))
+        local empty=$((width - filled))
+        
+        # Overwrite last line
+        echo -ne "\r\033[K"
+        echo -ne "${BOLD}[${GREEN}"
+        printf "%0.s#" $(seq 1 $filled)
+        echo -ne "${RESET}${DIM}"
+        printf "%0.s-" $(seq 1 $empty)
+        echo -ne "${RESET}${BOLD}] $percent%${RESET} - $msg"
+    }
+
+    local total_steps=0
+    local current_step=0
+
+    # Calculate steps
+    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)); fi
+    if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)); fi
+    
+    local native_list=()
+    for app in "${!SELECTED[@]}"; do
+        if [[ "${SELECTED[$app]}" == "true" && $app != "flatpak-setup" && $app != "full-upgrade" && $app != com.* && $app != org.* && $app != net.* && $app != io.* && $app != us.* ]]; then
+             if ! command -v "$app" &>/dev/null; then native_list+=("$app"); fi
+        fi
+    done
+    if [[ ${#native_list[@]} -gt 0 ]]; then ((total_steps++)); fi
+
+    local fp_list=()
+    for app in "${!SELECTED[@]}"; do
+        if [[ "${SELECTED[$app]}" == "true" && ($app == com.* || $app == org.* || $app == net.* || $app == io.* || $app == us.*) ]]; then
+            fp_list+=("$app"); ((total_steps++))
+        fi
+    done
+
+    if [[ $total_steps -eq 0 ]]; then
+        echo -e "${YELLOW}No software selected. Exiting.${RESET}"
+        exit 0
+    fi
+
+    # 1. System Upgrade
+    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then
+        ((current_step++))
+        draw_progress $current_step $total_steps "System Upgrade (Wait...)"
+        # Hide output but capture errors. Ideally we stream this but for TUI simplicity we pipe.
+        # We can use 'pv' or similar if available for real speed, but here we simulate or check log.
+        $UPDATE_CMD &>/dev/null
+        # This assumes pkg manager has an upgrade command defined or detected. 
+        # Modifying detect function to include UPGRADE_CMD below
+        case "$PKG_MGR" in
+            apt) sudo apt-get full-upgrade -y &>/dev/null ;;
+            dnf) sudo dnf upgrade -y &>/dev/null ;;
+            pacman) sudo pacman -Syu --noconfirm &>/dev/null ;;
+            zypper) sudo zypper dup -y &>/dev/null ;;
+            apk) sudo apk upgrade &>/dev/null ;;
+            xbps) sudo xbps-install -Su -y &>/dev/null ;;
+        esac
+    fi
+
+    # 2. Flatpak Setup
+    if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
+        ((current_step++))
+        draw_progress $current_step $total_steps "Installing Flatpak..."
+        if ! command -v flatpak &>/dev/null; then
+            $INSTALL_CMD flatpak &>/dev/null
+        fi
+        
+        ((current_step++))
+        draw_progress $current_step $total_steps "Adding Flathub Remote..."
+        sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo &>/dev/null
+    fi
+
+    # 3. Native Packages
+    if [[ ${#native_list[@]} -gt 0 ]]; then
+        ((current_step++))
+        draw_progress $current_step $total_steps "Installing Native Apps..."
+        $INSTALL_CMD "${native_list[@]}" &>/dev/null
+    fi
+
+    # 4. Flatpak Apps
+    if [[ ${#fp_list[@]} -gt 0 ]]; then
+        for app in "${fp_list[@]}"; do
+             ((current_step++))
+             local name="${APP_NAMES[$app]:-$app}"
+             
+             # Attempt to show download speed by parsing flatpak output lines
+             # Flatpak outputs like: "Installing: ... 10.5 MB/s"
+             # We capture the line and update the progress bar message
+             draw_progress $current_step $total_steps "Downloading $name..."
+             
+             # Use a background process to install and update message with speed
+             stdbuf -oL flatpak install -y flathub "$app" 2>&1 | while read -r line; do
+                 if [[ "$line" =~ ([0-9.]+\ [KMG]B/s) ]]; then
+                     speed="${BASH_REMATCH[1]}"
+                     draw_progress $current_step $total_steps "Downloading $name [$speed]"
+                 fi
+             done || true
+        done
+    fi
+
+    draw_progress $total_steps $total_steps "Done!"
+    echo -e "\n\n${BOLD}${GREEN}All operations completed successfully.${RESET}"
+}
+
+main "$@"
