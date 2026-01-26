@@ -275,8 +275,9 @@ draw_ui() {
     
     draw_logo
     
-    # Position UI elements relative to logo
-    local ui_left=30
+    # Position UI elements
+    local ui_left=2
+    local ui_start_row=15
     
     # 2. Categories (Dynamic)
     local cats=($(get_visible_categories))
@@ -287,7 +288,7 @@ draw_ui() {
         SCROLL_OFFSET=0
     fi
     
-    tput cup 2 $ui_left
+    tput cup $ui_start_row $ui_left
     local i
     for i in "${!cats[@]}"; do
         local display_name="${cats[$i]//_/ }"
@@ -311,13 +312,14 @@ draw_ui() {
         fi
     fi
 
-    tput cup 4 $ui_left
+    local menu_header_row=$((ui_start_row + 2))
+    tput cup $menu_header_row $ui_left
     echo -e "${BOLD}${RED}Selection:${RESET}"
     
     local i
     for ((i=0; i<MENU_HEIGHT; i++)); do
         local app_idx=$((SCROLL_OFFSET + i))
-        tput cup $((5 + i)) $ui_left
+        tput cup $((menu_header_row + 1 + i)) $ui_left
         tput el
         
         if [[ $app_idx -lt $total_items ]]; then
