@@ -1,5 +1,20 @@
 # Autopilot Linux Installer
 
+```text
+      ______               __                          __  __              __     
+     /      \             /  |                        /  |/  |            /  |    
+    /$$$$$$  | __    __  _$$ |_     ______    ______  $$/ $$ |  ______   _$$ |_   
+    $$ |__$$ |/  |  /  |/ $$   |   /      \  /      \ /  |$$ | /      \ / $$   |  
+    $$    $$ |$$ |  $$ |$$$$$$/   /$$$$$$  |/$$$$$$  |$$ |$$ |/$$$$$$  |$$$$$$/   
+    $$$$$$$$ |$$ |  $$ |  $$ | __ $$ |  $$ |$$ |  $$ |$$ |$$ |$$ |  $$ |  $$ | __ 
+    $$ |  $$ |$$ \__$$ |  $$ |/  |$$ \__$$ |$$ |__$$ |$$ |$$ |$$ \__$$ |  $$ |/  |
+    $$ |  $$ |$$    $$/   $$  $$/ $$    $$/ $$    $$/ $$ |$$ |$$    $$/   $$  $$/ 
+    $$/   $$/  $$$$$$/     $$$$/   $$$$$$/  $$$$$$$/  $$/ $$/  $$$$$$/     $$$$/  
+                                            $$ |                                  
+                                            $$ |                                  
+                                            $$/                                   
+```
+
 A polished, interactive, and distro-agnostic terminal software installer for Linux. Built with pure Bash, it provides a professional TUI (Terminal User Interface) with no external dependencies like `dialog` or `whiptail`.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
@@ -8,12 +23,12 @@ A polished, interactive, and distro-agnostic terminal software installer for Lin
 ## Features
 
 - **Interactive TUI**: Keyboard-only navigation (↑ ↓ ← →), space to select, enter to install.
-- **Distro Agnostic**: Automatically detects `apt`, `dnf`, `pacman`, `zypper`, `apk`, and `xbps`.
-- **Flatpak Integration**: Automatically detects/setups Flatpak and Flathub, unlocking dozens of additional apps.
-- **Full System Upgrade**: Optional full system maintenance step.
-- **Visual Progress Bar**: Real-time feedback with download speed indicators for Flatpak installs.
-- **Scrollable Menus**: Handles large lists of software gracefully.
-- **Restores Terminal**: Safely handles EXIT/CTRL+C to restore your terminal cursor and state.
+- **Distro Agnostic**: Automatically detects and uses `apt`, `dnf`, `pacman`, `zypper`, `apk`, and `xbps`.
+- **Flatpak Integration**: Seamlessly sets up Flatpak/Flathub and installs sandboxed apps.
+- **System Maintenance**: Built-in options for full system upgrades and cleanups.
+- **Visual Feedback**: Real-time progress bars and download speed indicators.
+- **Zero Dependencies**: Runs on any fresh install with just `bash` and `curl`.
+- **Safe & Robust**: Handles interrupts (SIGINT) gracefully and restores your terminal state.
 
 ## Quick Start
 
@@ -25,12 +40,40 @@ curl -fsSL https://raw.githubusercontent.com/gkapelakos/Autopilot-Linux-Script/m
 
 *Note: Always inspect scripts from the internet before running them.*
 
-## Usage
+## Supported Applications
 
-1. **Navigate**: Use the Arrow Keys to move between software items and categories.
-2. **Select**: Press `Space` to toggle selections (indicated by a `✔`).
-3. **Confirm**: Press `Enter` to start the installation of all selected items.
-4. **Quit**: Press `Q` at any time to exit safely.
+The script comes pre-loaded with curated categories of essential software:
+
+### 🖥️ System & Utilities
+`htop` `btop` `curl` `wget` `git` `tmux` `zsh` `fish` `fzf` `ripgrep` `bat` `eza` `unzip` `7zip` `vim` `neovim`
+
+### 🎨 Desktop & Creative
+`gnome-shell` `kde-plasma` `xfce4` `i3-wm` `sway` `rofi` `dunst` `polybar` `alacritty` `kitty` `terminator` `gimp` `inkscape` `blender` `obs-studio` `kdenlive` `darktable`
+
+### 🛠️ Development
+`python3` `nodejs` `npm` `go` `rust` `cargo` `gcc` `make` `cmake` `docker` `docker-compose` `jq` `vscode` `sublime-text` `postman` `android-studio`
+
+### 🌐 Browsers & Social
+`firefox` `chromium` `brave` `lynx` `discord` `slack` `telegram` `signal` `zoom` `teams`
+
+### 🎮 Games & Multimedia
+`steam` `lutris` `retroarch` `minetest` `vlc` `mpv` `ffmpeg` `spotify` `minecraft-launcher`
+
+## Usage & Actions
+
+The interface is designed for speed and simplicity.
+
+| Key | Action |
+| :--- | :--- |
+| **Arrow Keys** | Navigate between categories (Left/Right) and items (Up/Down). |
+| **Space** | Toggle selection of an item. |
+| **Enter** | **Install**: Begin the installation process for selected items. |
+| **Q** | **Quit**: Exit the script immediately. |
+
+### Available Actions
+1.  **Full System Upgrade**: Select the `[Full System Upgrade]` item in the System category to update all your existing packages before installing new ones.
+2.  **Flatpak Setup**: Select `[Enable Flatpak & Flathub]` to automatically install the Flatpak daemon and add the Flathub remote repository.
+3.  **Bulk Install**: Select multiple apps across different categories and install them all in one go.
 
 ## Requirements
 
