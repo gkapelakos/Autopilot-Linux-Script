@@ -20,7 +20,7 @@ A polished, interactive, and distro-agnostic terminal software installer for Lin
 You can run the script directly from GitHub with:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/YOUR_USERNAME/YOUR_REPO/main/autopilot.sh | bash
+curl -fsSL https://raw.githubusercontent.com/gkapelakos/Autopilot-Linux-Script/main/autopilot.sh | bash
 ```
 
 *Note: Always inspect scripts from the internet before running them.*
