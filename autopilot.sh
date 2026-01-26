@@ -197,6 +197,14 @@ detect_pkg_manager() {
     fi
 }
 
+check_sudo() {
+    echo -e "${DIM}Checking sudo permissions...${RESET}"
+    if ! sudo -n true 2>/dev/null; then
+        echo -e "${YELLOW}Standard password prompt required for installation.${RESET}"
+        sudo -v || exit 1
+    fi
+}
+
 check_flatpak_status() {
     if command -v flatpak &>/dev/null; then
         FLATPAK_INSTALLED=true
@@ -312,6 +320,7 @@ draw_footer() {
 
 # --- Main Engine ---
 main() {
+    check_sudo
     detect_pkg_manager
     check_flatpak_status
     
@@ -410,16 +419,30 @@ main() {
         local total=$2
         local msg=$3
         local width=40
-        local percent=$((current * 100 / total))
+        
+        # Guard against div by zero
+        local percent=0
+        if [[ $total -gt 0 ]]; then
+            percent=$((current * 100 / total))
+        fi
+        
         local filled=$((percent * width / 100))
         local empty=$((width - filled))
         
         # Overwrite last line
         echo -ne "\r\033[K"
         echo -ne "${BOLD}[${GREEN}"
-        printf "%0.s#" $(seq 1 $filled)
+        
+        # Safer bar drawing without seq 1 0
+        local bar=""
+        for ((i=0; i<filled; i++)); do bar+="#"; done
+        echo -ne "$bar"
+        
         echo -ne "${RESET}${DIM}"
-        printf "%0.s-" $(seq 1 $empty)
+        local dots=""
+        for ((i=0; i<empty; i++)); do dots+="-"; done
+        echo -ne "$dots"
+        
         echo -ne "${RESET}${BOLD}] $percent%${RESET} - $msg"
     }
 
@@ -427,8 +450,8 @@ main() {
     local current_step=0
 
     # Calculate steps
-    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)); fi
-    if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)); fi
+    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)) || true; fi
+    if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)) || true; fi
     
     local native_list=()
     for app in "${!SELECTED[@]}"; do
@@ -436,12 +459,13 @@ main() {
              if ! command -v "$app" &>/dev/null; then native_list+=("$app"); fi
         fi
     done
-    if [[ ${#native_list[@]} -gt 0 ]]; then ((total_steps++)); fi
+    if [[ ${#native_list[@]} -gt 0 ]]; then ((total_steps++)) || true; fi
 
     local fp_list=()
     for app in "${!SELECTED[@]}"; do
         if [[ "${SELECTED[$app]}" == "true" && ($app == com.* || $app == org.* || $app == net.* || $app == io.* || $app == us.*) ]]; then
-            fp_list+=("$app"); ((total_steps++))
+            fp_list+=("$app")
+            ((total_steps++)) || true
         fi
     done
 
@@ -452,47 +476,43 @@ main() {
 
     # 1. System Upgrade
     if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then
-        ((current_step++))
+        ((current_step++)) || true
         draw_progress $current_step $total_steps "System Upgrade (Wait...)"
-        # Hide output but capture errors. Ideally we stream this but for TUI simplicity we pipe.
-        # We can use 'pv' or similar if available for real speed, but here we simulate or check log.
-        $UPDATE_CMD &>/dev/null
-        # This assumes pkg manager has an upgrade command defined or detected. 
-        # Modifying detect function to include UPGRADE_CMD below
+        # We don't nullify everything, to allow sudo prompts
         case "$PKG_MGR" in
-            apt) sudo apt-get full-upgrade -y &>/dev/null ;;
-            dnf) sudo dnf upgrade -y &>/dev/null ;;
-            pacman) sudo pacman -Syu --noconfirm &>/dev/null ;;
-            zypper) sudo zypper dup -y &>/dev/null ;;
-            apk) sudo apk upgrade &>/dev/null ;;
-            xbps) sudo xbps-install -Su -y &>/dev/null ;;
+            apt) sudo apt-get update && sudo apt-get full-upgrade -y || true ;;
+            dnf) sudo dnf upgrade -y || true ;;
+            pacman) sudo pacman -Syu --noconfirm || true ;;
+            zypper) sudo zypper dup -y || true ;;
+            apk) sudo apk upgrade || true ;;
+            xbps) sudo xbps-install -Su -y || true ;;
         esac
     fi
 
     # 2. Flatpak Setup
     if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
-        ((current_step++))
+        ((current_step++)) || true
         draw_progress $current_step $total_steps "Installing Flatpak..."
         if ! command -v flatpak &>/dev/null; then
-            $INSTALL_CMD flatpak &>/dev/null
+            $INSTALL_CMD flatpak || true
         fi
         
-        ((current_step++))
+        ((current_step++)) || true
         draw_progress $current_step $total_steps "Adding Flathub Remote..."
-        sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo &>/dev/null
+        sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
     fi
 
     # 3. Native Packages
     if [[ ${#native_list[@]} -gt 0 ]]; then
-        ((current_step++))
+        ((current_step++)) || true
         draw_progress $current_step $total_steps "Installing Native Apps..."
-        $INSTALL_CMD "${native_list[@]}" &>/dev/null
+        $INSTALL_CMD "${native_list[@]}" || true
     fi
 
     # 4. Flatpak Apps
     if [[ ${#fp_list[@]} -gt 0 ]]; then
         for app in "${fp_list[@]}"; do
-             ((current_step++))
+             ((current_step++)) || true
              local name="${APP_NAMES[$app]:-$app}"
              
              # Attempt to show download speed by parsing flatpak output lines
@@ -501,7 +521,8 @@ main() {
              draw_progress $current_step $total_steps "Downloading $name..."
              
              # Use a background process to install and update message with speed
-             stdbuf -oL flatpak install -y flathub "$app" 2>&1 | while read -r line; do
+             # We use || true on the whole pipe to prevent pipefail crash
+             (stdbuf -oL flatpak install -y flathub "$app" 2>&1 || true) | while read -r line; do
                  if [[ "$line" =~ ([0-9.]+\ [KMG]B/s) ]]; then
                      speed="${BASH_REMATCH[1]}"
                      draw_progress $current_step $total_steps "Downloading $name [$speed]"
