@@ -3,7 +3,10 @@
 # Autopilot Linux Script - Interactive Software Installer
 # Designed for Bash 4.0+
 
-set -euo pipefail
+# set -e and set -u removed to prevent crashes on non-critical errors
+set -o pipefail
+
+
 
 # --- Configuration & Constants ---
 VERSION="0.0.2"
@@ -17,11 +20,33 @@ REV=$(tput rev)
 RED=$(tput setaf 1)
 GREEN=$(tput setaf 2)
 YELLOW=$(tput setaf 3)
-BLUE=$(tput setaf 4)
 MAGENTA=$(tput setaf 5)
 CYAN=$(tput setaf 6)
 WHITE=$(tput setaf 7)
-BG_BLUE=$(tput setab 4)
+BG_RED=$(tput setab 1)
+BG_BLACK=$(tput setab 0)
+
+# ASCII Logo Data (Trimmed)
+LOGO_ART=(
+"        %%%%%         "
+"    %%. ++++#%        "
+"  %%   *+++++%        "
+" %%      -++++%       "
+"%%   %+.%.  :*%       "
+"%..   %###* ::%       "
+"%.       . .:=%       "
+"%*++++%          :.%  "
+"+%+++++%   %%   ..:%% "
+"     #%  %+%: :.:%%   "
+"     .%%+%::::%%+%    "
+"     %%%%%%%%+++%     "
+"   = . .   %+++%=     "
+"===  .     %++%       "
+"====+      %%.        "
+"====            .==   "
+"===           ==:     "
+"::  ==========        "
+)
 
 # Keyboard Constants
 KEY_UP=$'\x1b[A'
@@ -174,9 +199,9 @@ NEEDS_REFRESH=true
 cleanup() {
     tput cnorm; tput rmcup; stty echo
     echo -e "\n${YELLOW}Exiting...${RESET}"
-    exit 0
 }
 trap cleanup SIGINT SIGTERM
+
 
 # --- Helpers ---
 detect_pkg_manager() {
@@ -215,107 +240,134 @@ check_flatpak_status() {
 
 get_visible_categories() {
     local visible=("${CATEGORIES[@]}")
-    # Check if Flatpak Setup is selected OR Flatpak is installed
     if [[ "$FLATPAK_INSTALLED" == "true" || "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
         visible+=("${FP_CATEGORIES[@]}")
     fi
     echo "${visible[@]}"
 }
 
+get_resources() {
+    RAM_USAGE=0
+    CPU_USAGE="0.00"
+    # Guard against missing /proc (e.g. some containers)
+    if [[ -f /proc/meminfo ]]; then
+        local mem_total=$(grep MemTotal /proc/meminfo | awk '{print $2}' || echo 0)
+        local mem_avail=$(grep MemAvailable /proc/meminfo | awk '{print $2}' || echo 0)
+        if [[ $mem_total -gt 0 ]]; then
+            local mem_used=$((mem_total - mem_avail))
+            RAM_USAGE=$((mem_used * 100 / mem_total))
+        fi
+    fi
+    if [[ -f /proc/loadavg ]]; then
+        CPU_USAGE=$(cat /proc/loadavg | awk '{print $1}' || echo "0.00")
+    fi
+}
+
 # --- UI Functions ---
+draw_logo() {
+    local start_row=1
+    local start_col=2
+    local i
+    for i in "${!LOGO_ART[@]}"; do
+        tput cup $((start_row + i)) $start_col
+        echo -e "${RED}${LOGO_ART[$i]}${RESET}"
+    done
+}
+
 draw_ui() {
-    # Only redraw if needed (optimization)
-    # Background
-    # tput cup 0 0; echo -e "${BG_BLUE}$(tput cols)${RESET}" # Optional full bg
-    
-    # 1. Header
     tput cup 0 0
-    echo -e "${BG_BLUE}${BOLD}${WHITE}  $TITLE v$VERSION  ${RESET}"
-    echo -ne "${DIM}  System: ${CYAN}$PKG_MGR${RESET}${DIM} | Flatpak: "
-    [[ $FLATPAK_INSTALLED == true ]] && echo -e "${GREEN}Detected${RESET}" || echo -e "${RED}Not Found${RESET}"
+    # Header bar
+    echo -e "${BG_RED}${BOLD}${WHITE}  $TITLE  ${RESET}${DIM} v$VERSION | System: ${RED}$PKG_MGR${RESET}"
+    
+    draw_logo
+    
+    # Position UI elements relative to logo
+    local ui_left=30
     
     # 2. Categories (Dynamic)
     local cats=($(get_visible_categories))
     
-    # Validation of CURRENT_CAT_IDX
     if [[ $CURRENT_CAT_IDX -ge ${#cats[@]} ]]; then
         CURRENT_CAT_IDX=$((${#cats[@]} - 1))
         CURRENT_ITEM_IDX=0
         SCROLL_OFFSET=0
     fi
     
-    tput cup 3 0
-    echo -n "  "
+    tput cup 2 $ui_left
+    local i
     for i in "${!cats[@]}"; do
         local display_name="${cats[$i]//_/ }"
         if [[ $i -eq $CURRENT_CAT_IDX ]]; then
-            echo -ne "${BG_BLUE}${BOLD}${WHITE} ${display_name} ${RESET} "
+            echo -ne "${BG_RED}${BOLD}${WHITE} ${display_name} ${RESET} "
         else
             echo -ne "${DIM} ${display_name} ${RESET} "
         fi
     done
-    echo ""
 
     # 3. Menu List (Scrollable)
     local active_cat="${cats[$CURRENT_CAT_IDX]}"
-    local apps=(${CATEGORY_APPS["$active_cat"]})
+    local apps=(${CATEGORY_APPS["$active_cat"]:-})
     local total_items=${#apps[@]}
     
-    # Scroll Logic
-    if [[ $CURRENT_ITEM_IDX -lt $SCROLL_OFFSET ]]; then
-        SCROLL_OFFSET=$CURRENT_ITEM_IDX
-    elif [[ $CURRENT_ITEM_IDX -ge $((SCROLL_OFFSET + MENU_HEIGHT)) ]]; then
-        SCROLL_OFFSET=$((CURRENT_ITEM_IDX - MENU_HEIGHT + 1))
+    if [[ $total_items -gt 0 ]]; then
+        if [[ $CURRENT_ITEM_IDX -lt $SCROLL_OFFSET ]]; then
+            SCROLL_OFFSET=$CURRENT_ITEM_IDX
+        elif [[ $CURRENT_ITEM_IDX -ge $((SCROLL_OFFSET + MENU_HEIGHT)) ]]; then
+            SCROLL_OFFSET=$((CURRENT_ITEM_IDX - MENU_HEIGHT + 1))
+        fi
     fi
 
-    tput cup 5 0
-    echo -e "${BOLD}  Available Software:${RESET}"
+    tput cup 4 $ui_left
+    echo -e "${BOLD}${RED}Selection:${RESET}"
     
+    local i
     for ((i=0; i<MENU_HEIGHT; i++)); do
         local app_idx=$((SCROLL_OFFSET + i))
-        tput cup $((6 + i)) 0
-        tput el # Clear line
+        tput cup $((5 + i)) $ui_left
+        tput el
         
         if [[ $app_idx -lt $total_items ]]; then
             local app_id="${apps[$app_idx]}"
             local app_name="${APP_NAMES[$app_id]:-$app_id}"
             
-            # Icon/State
             local mark="[ ]"
             local color="${RESET}"
             
             if [[ "${SELECTED[$app_id]:-false}" == "true" ]]; then
-                mark="[${GREEN}✔${RESET}]"
-                color="${BOLD}"
+                mark="[${RED}✔${RESET}]"
+                color="${BOLD}${RED}"
             fi
 
             if [[ $app_idx -eq $CURRENT_ITEM_IDX ]]; then
-                echo -e "  ${BLUE}➜${RESET} $mark ${color}$app_name${RESET}"
+                echo -e "${RED}➜${RESET} $mark ${color}$app_name${RESET}"
             else
-                echo -e "    $mark ${DIM}$app_name${RESET}"
+                echo -e "  $mark ${DIM}$app_name${RESET}"
             fi
-        else
-            echo ""
         fi
     done
 
-    # 4. Scrollbar / Info
-    local progress=0
-    if [[ $total_items -gt 0 ]]; then
-        progress=$(( (CURRENT_ITEM_IDX + 1) * 100 / total_items ))
-    fi
-    tput cup $((6 + MENU_HEIGHT + 1)) 2
-    echo -e "${DIM}Item $((CURRENT_ITEM_IDX + 1)) of $total_items ($progress%)${RESET}"
-
-    # 5. Footer
+    # 4. Info
+    get_resources
+    local rows=$(tput lines)
+    
+    # Stats on bottom left
+    tput cup $((rows - 3)) 2
+    echo -e "${BOLD}CPU: ${RED}$CPU_USAGE${RESET} ${DIM}|${RESET} ${BOLD}RAM: ${RED}$RAM_USAGE%${RESET}"
+    
     draw_footer
 }
 
 draw_footer() {
     local rows=$(tput lines)
+    local cols=$(tput cols)
+    local i
     tput cup $((rows - 2)) 0
-    echo -ne "${DIM}─────────────────────────────────────────────────────────────────${RESET}\n"
-    echo -ne " ${BOLD}↑/↓${RESET} Navigate  ${BOLD}←/→${RESET} Category  ${BOLD}SPACE${RESET} Toggle  ${BOLD}ENTER${RESET} Install  ${BOLD}Q${RESET} Quit "
+    # Safe divider
+    local divider=""
+    for ((i=0; i<cols; i++)); do divider+="─"; done
+    echo -ne "${DIM}${divider}${RESET}"
+    tput cup $((rows - 1)) 0
+    echo -ne " ${RED}↑↓←→${RESET} Navigate  ${RED}SPACE${RESET} Select  ${RED}ENTER${RESET} Install  ${RED}Q${RESET} Exit"
 }
 
 # --- Main Engine ---
@@ -324,215 +376,230 @@ main() {
     detect_pkg_manager
     check_flatpak_status
     
-    tput smcup; tput civis; stty -echo
-    
-    # Force full redraw on first run
-    clear
-    
-    while [[ "$RUNNING" == "true" ]]; do
-        draw_ui
-        
-        # Non-blocking input handling
-        local key=""
-        IFS= read -rsn1 k || true
-        key="$k"
-        
-        # Handle Enter key variants
-        if [[ -z "$key" ]]; then
-            key="ENTER"
-        elif [[ "$key" == "$KEY_ENTER_CR" || "$key" == "$KEY_ENTER_LF" ]]; then
-            key="ENTER"
-        fi
-        
-        if [[ "$key" == "$KEY_ESC" ]]; then
-            # Read rest of sequence with timeout
-            read -rsn2 -t 0.001 k2 || true
-            key="$key$k2"
-        fi
 
-        case "$key" in
-            "$KEY_UP")
-                if ((CURRENT_ITEM_IDX > 0)); then
-                    ((CURRENT_ITEM_IDX--)) || true
-                fi
-                ;;
-            "$KEY_DOWN")
-                local cats=($(get_visible_categories))
-                local active_cat="${cats[$CURRENT_CAT_IDX]}"
-                local apps=(${CATEGORY_APPS["$active_cat"]})
-                if ((CURRENT_ITEM_IDX < ${#apps[@]} - 1)); then
-                    ((CURRENT_ITEM_IDX++)) || true
-                fi
-                ;;
-            "$KEY_LEFT")
-                local cats=($(get_visible_categories))
-                if ((CURRENT_CAT_IDX > 0)); then
-                    ((CURRENT_CAT_IDX--)) || true
-                else
-                    CURRENT_CAT_IDX=$((${#cats[@]} - 1))
-                fi
-                # Refresh page: Reset selection to top and scroll
-                CURRENT_ITEM_IDX=0
-                SCROLL_OFFSET=0
-                ;;
-            "$KEY_RIGHT")
-                local cats=($(get_visible_categories))
-                if ((CURRENT_CAT_IDX < ${#cats[@]} - 1)); then
-                    ((CURRENT_CAT_IDX++)) || true
-                else
-                    CURRENT_CAT_IDX=0
-                fi
-                # Refresh page: Reset selection to top and scroll
-                CURRENT_ITEM_IDX=0
-                SCROLL_OFFSET=0
-                ;;
-            "$KEY_SPACE")
-                local cats=($(get_visible_categories))
-                local active_cat="${cats[$CURRENT_CAT_IDX]}"
-                local apps=(${CATEGORY_APPS["$active_cat"]})
-                if [[ ${#apps[@]} -gt 0 ]]; then
-                    local app_id="${apps[$CURRENT_ITEM_IDX]}"
-                    # Toggle selection
-                    if [[ "${SELECTED[$app_id]:-false}" == "true" ]]; then
-                        SELECTED["$app_id"]="false"
-                    else
-                        SELECTED["$app_id"]="true"
+    while true; do
+        RUNNING=true
+        tput smcup; tput civis; stty -echo
+        
+        # Force full redraw on first run
+        clear
+        
+        while [[ "$RUNNING" == "true" ]]; do
+            draw_ui
+            
+            # Non-blocking input handling
+            local key=""
+            IFS= read -rsn1 k || true
+            key="$k"
+            
+            # Handle Enter key variants
+            if [[ -z "$key" ]]; then
+                key="ENTER"
+            elif [[ "$key" == "$KEY_ENTER_CR" || "$key" == "$KEY_ENTER_LF" ]]; then
+                key="ENTER"
+            fi
+            
+            if [[ "$key" == "$KEY_ESC" ]]; then
+                # Read rest of sequence with timeout
+                read -rsn2 -t 0.001 k2 || true
+                key="$key$k2"
+            fi
+    
+            case "$key" in
+                "$KEY_UP")
+                    if ((CURRENT_ITEM_IDX > 0)); then
+                        ((CURRENT_ITEM_IDX--)) || true
                     fi
-                fi
-                ;;
-            "ENTER") RUNNING=false ;;
-            "q"|"Q") cleanup ;;
-        esac
-    done
-
-    # Finalize TUI
-    tput cnorm; tput rmcup; stty echo
-    
-    # --- Installation Phase ---
-    clear
-    echo -e "${BOLD}${CYAN}Preparing installation...${RESET}\n"
-
-    # Progress Bar Function
-    # Usage: draw_progress <current> <total> <message>
-    draw_progress() {
-        local current=$1
-        local total=$2
-        local msg=$3
-        local width=40
-        
-        # Guard against div by zero
-        local percent=0
-        if [[ $total -gt 0 ]]; then
-            percent=$((current * 100 / total))
-        fi
-        
-        local filled=$((percent * width / 100))
-        local empty=$((width - filled))
-        
-        # Overwrite last line
-        echo -ne "\r\033[K"
-        echo -ne "${BOLD}[${GREEN}"
-        
-        # Safer bar drawing without seq 1 0
-        local bar=""
-        for ((i=0; i<filled; i++)); do bar+="#"; done
-        echo -ne "$bar"
-        
-        echo -ne "${RESET}${DIM}"
-        local dots=""
-        for ((i=0; i<empty; i++)); do dots+="-"; done
-        echo -ne "$dots"
-        
-        echo -ne "${RESET}${BOLD}] $percent%${RESET} - $msg"
-    }
-
-    local total_steps=0
-    local current_step=0
-
-    # Calculate steps
-    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)) || true; fi
-    if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)) || true; fi
-    
-    local native_list=()
-    for app in "${!SELECTED[@]}"; do
-        if [[ "${SELECTED[$app]}" == "true" && $app != "flatpak-setup" && $app != "full-upgrade" && $app != com.* && $app != org.* && $app != net.* && $app != io.* && $app != us.* ]]; then
-             if ! command -v "$app" &>/dev/null; then native_list+=("$app"); fi
-        fi
-    done
-    if [[ ${#native_list[@]} -gt 0 ]]; then ((total_steps++)) || true; fi
-
-    local fp_list=()
-    for app in "${!SELECTED[@]}"; do
-        if [[ "${SELECTED[$app]}" == "true" && ($app == com.* || $app == org.* || $app == net.* || $app == io.* || $app == us.*) ]]; then
-            fp_list+=("$app")
-            ((total_steps++)) || true
-        fi
-    done
-
-    if [[ $total_steps -eq 0 ]]; then
-        echo -e "${YELLOW}No software selected. Exiting.${RESET}"
-        exit 0
-    fi
-
-    # 1. System Upgrade
-    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then
-        ((current_step++)) || true
-        draw_progress $current_step $total_steps "System Upgrade (Wait...)"
-        # We don't nullify everything, to allow sudo prompts
-        case "$PKG_MGR" in
-            apt) sudo apt-get update && sudo apt-get full-upgrade -y || true ;;
-            dnf) sudo dnf upgrade -y || true ;;
-            pacman) sudo pacman -Syu --noconfirm || true ;;
-            zypper) sudo zypper dup -y || true ;;
-            apk) sudo apk upgrade || true ;;
-            xbps) sudo xbps-install -Su -y || true ;;
-        esac
-    fi
-
-    # 2. Flatpak Setup
-    if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
-        ((current_step++)) || true
-        draw_progress $current_step $total_steps "Installing Flatpak..."
-        if ! command -v flatpak &>/dev/null; then
-            $INSTALL_CMD flatpak || true
-        fi
-        
-        ((current_step++)) || true
-        draw_progress $current_step $total_steps "Adding Flathub Remote..."
-        sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
-    fi
-
-    # 3. Native Packages
-    if [[ ${#native_list[@]} -gt 0 ]]; then
-        ((current_step++)) || true
-        draw_progress $current_step $total_steps "Installing Native Apps..."
-        $INSTALL_CMD "${native_list[@]}" || true
-    fi
-
-    # 4. Flatpak Apps
-    if [[ ${#fp_list[@]} -gt 0 ]]; then
-        for app in "${fp_list[@]}"; do
-             ((current_step++)) || true
-             local name="${APP_NAMES[$app]:-$app}"
-             
-             # Attempt to show download speed by parsing flatpak output lines
-             # Flatpak outputs like: "Installing: ... 10.5 MB/s"
-             # We capture the line and update the progress bar message
-             draw_progress $current_step $total_steps "Downloading $name..."
-             
-             # Use a background process to install and update message with speed
-             # We use || true on the whole pipe to prevent pipefail crash
-             (stdbuf -oL flatpak install -y flathub "$app" 2>&1 || true) | while read -r line; do
-                 if [[ "$line" =~ ([0-9.]+\ [KMG]B/s) ]]; then
-                     speed="${BASH_REMATCH[1]}"
-                     draw_progress $current_step $total_steps "Downloading $name [$speed]"
-                 fi
-             done || true
+                    ;;
+                "$KEY_DOWN")
+                    local cats=($(get_visible_categories))
+                    local active_cat="${cats[$CURRENT_CAT_IDX]}"
+                    local apps=(${CATEGORY_APPS["$active_cat"]})
+                    if ((CURRENT_ITEM_IDX < ${#apps[@]} - 1)); then
+                        ((CURRENT_ITEM_IDX++)) || true
+                    fi
+                    ;;
+                "$KEY_LEFT")
+                    local cats=($(get_visible_categories))
+                    if ((CURRENT_CAT_IDX > 0)); then
+                        ((CURRENT_CAT_IDX--)) || true
+                    else
+                        CURRENT_CAT_IDX=$((${#cats[@]} - 1))
+                    fi
+                    # Refresh page: Reset selection to top and scroll
+                    CURRENT_ITEM_IDX=0
+                    SCROLL_OFFSET=0
+                    ;;
+                "$KEY_RIGHT")
+                    local cats=($(get_visible_categories))
+                    if ((CURRENT_CAT_IDX < ${#cats[@]} - 1)); then
+                        ((CURRENT_CAT_IDX++)) || true
+                    else
+                        CURRENT_CAT_IDX=0
+                    fi
+                    # Refresh page: Reset selection to top and scroll
+                    CURRENT_ITEM_IDX=0
+                    SCROLL_OFFSET=0
+                    ;;
+                "$KEY_SPACE")
+                    local cats=($(get_visible_categories))
+                    local active_cat="${cats[$CURRENT_CAT_IDX]}"
+                    local apps=(${CATEGORY_APPS["$active_cat"]})
+                    if [[ ${#apps[@]} -gt 0 ]]; then
+                        local app_id="${apps[$CURRENT_ITEM_IDX]}"
+                        # Toggle selection
+                        if [[ "${SELECTED[$app_id]:-false}" == "true" ]]; then
+                            SELECTED["$app_id"]="false"
+                        else
+                            SELECTED["$app_id"]="true"
+                        fi
+                    fi
+                    ;;
+                "ENTER") RUNNING=false ;;
+                "q"|"Q") cleanup ;;
+            esac
         done
-    fi
+    
+        # Finalize TUI
+        tput cnorm; tput rmcup; stty echo
+        
+        # --- Installation Phase ---
+        clear
+        echo -e "${BOLD}${CYAN}Preparing installation...${RESET}\n"
+    
+        # Progress Bar Function
+        # Usage: draw_progress <current> <total> <message>
+        draw_progress() {
+            local current=$1
+            local total=$2
+            local msg=$3
+            local width=40
+            local i
+            
+            # Guard against div by zero
+            local percent=0
+            if [[ $total -gt 0 ]]; then
+                percent=$((current * 100 / total))
+            fi
+            
+            local filled=$((percent * width / 100))
+            local empty=$((width - filled))
+            
+            # Overwrite last line
+            echo -ne "\r\033[K"
+            echo -ne "${BOLD}[${GREEN}"
+            
+            local bar=""
+            for ((i=0; i<filled; i++)); do bar+="#"; done
+            echo -ne "$bar"
+            
+            echo -ne "${RESET}${DIM}"
+            local dots=""
+            for ((i=0; i<empty; i++)); do dots+="-"; done
+            echo -ne "$dots"
+            
+            echo -ne "${RESET}${BOLD}] $percent%${RESET} - $msg"
+        }
+    
+        local total_steps=0
+        local current_step=0
+    
+        # Calculate steps
+        if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)) || true; fi
+        if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)) || true; fi
+        
+        local native_list=()
+        for app in "${!SELECTED[@]}"; do
+            if [[ "${SELECTED[$app]}" == "true" && $app != "flatpak-setup" && $app != "full-upgrade" && $app != com.* && $app != org.* && $app != net.* && $app != io.* && $app != us.* ]]; then
+                native_list+=("$app")
+            fi
+        done
+        if [[ ${#native_list[@]} -gt 0 ]]; then ((total_steps++)) || true; fi
+    
+        local fp_list=()
+        for app in "${!SELECTED[@]}"; do
+            if [[ "${SELECTED[$app]}" == "true" && ($app == com.* || $app == org.* || $app == net.* || $app == io.* || $app == us.*) ]]; then
+                fp_list+=("$app")
+                ((total_steps++)) || true
+            fi
+        done
+    
+        if [[ $total_steps -eq 0 ]]; then
+            echo -e "${YELLOW}No software selected.${RESET}"
+            read -rsn1 -p "Press any key to return..."
+            continue
+        fi
+    
+        # 1. System Upgrade
+        if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then
+            ((current_step++)) || true
+            draw_progress $current_step $total_steps "System Upgrade (Wait...)"
+            # We don't nullify everything, to allow sudo prompts
+            case "$PKG_MGR" in
+                apt) sudo apt-get update && sudo apt-get full-upgrade -y || true ;;
+                dnf) sudo dnf upgrade -y || true ;;
+                pacman) sudo pacman -Syu --noconfirm || true ;;
+                zypper) sudo zypper dup -y || true ;;
+                apk) sudo apk upgrade || true ;;
+                xbps) sudo xbps-install -Su -y || true ;;
+            esac
+        fi
+    
+        # 2. Flatpak Setup
+        if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
+            ((current_step++)) || true
+            draw_progress $current_step $total_steps "Installing Flatpak..."
+            if ! command -v flatpak &>/dev/null; then
+                $INSTALL_CMD flatpak || true
+            fi
+            
+            ((current_step++)) || true
+            draw_progress $current_step $total_steps "Adding Flathub Remote..."
+            sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || true
+        fi
+    
+        # 3. Native Packages
+        if [[ ${#native_list[@]} -gt 0 ]]; then
+            ((current_step++)) || true
+            draw_progress $current_step $total_steps "Installing Native Apps..."
+            $INSTALL_CMD "${native_list[@]}" || true
+        fi
+    
+        # 4. Flatpak Apps
+        if [[ ${#fp_list[@]} -gt 0 ]]; then
+            for app in "${fp_list[@]}"; do
+                 ((current_step++)) || true
+                 local name="${APP_NAMES[$app]:-$app}"
+                 
+                 draw_progress $current_step $total_steps "Downloading $name..."
+                 
+                 # Robust speed display
+                 local cmd="flatpak install -y flathub $app"
+                 if command -v stdbuf &>/dev/null; then
+                     cmd="stdbuf -oL $cmd"
+                 fi
+    
+                 ($cmd 2>&1 || true) | while read -r line; do
+                     if [[ "$line" =~ ([0-9.]+\ [KMG]B/s) ]]; then
+                         speed="${BASH_REMATCH[1]}"
+                         draw_progress $current_step $total_steps "Downloading $name [$speed]"
+                     fi
+                 done || true
+            done
+        fi
+    
+        draw_progress $total_steps $total_steps "Done!"
+        echo -e "\n\n${BOLD}${GREEN}All operations completed successfully.${RESET}"
+        
+        # Clear selections for next run
+        SELECTED=()
+        
+        # Wait for user before looping back
+        read -rsn1 -p "Press any key to return to menu..."
+    done
 
-    draw_progress $total_steps $total_steps "Done!"
-    echo -e "\n\n${BOLD}${GREEN}All operations completed successfully.${RESET}"
+    tput cnorm; stty echo # Ensure terminal is reset
+
 }
 
 main "$@"
