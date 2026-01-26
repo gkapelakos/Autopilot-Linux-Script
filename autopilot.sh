@@ -55,7 +55,7 @@ KEY_ESC=$'\x1b'
 
 # --- State Management ---
 # Base Categories
-CATEGORIES=("System" "Desktop" "Development" "Multimedia" "Browsers" "Games" "Flatpak_Setup")
+CATEGORIES=("Actions" "System" "Desktop" "Development" "Office" "Multimedia" "Browsers" "Games" "Flatpak_Setup")
 # Flatpak Extended Categories (Dynamically Visible)
 FP_CATEGORIES=("FP_Essentials" "FP_Social" "FP_Creative" "FP_Dev" "FP_Games")
 
@@ -66,9 +66,14 @@ declare -A SELECTED
 
 # --- Data Population ---
 
+# 0. Actions (Meta-operations)
+CATEGORY_APPS["Actions"]="full-upgrade system-cleanup install-nerd-fonts"
+APP_NAMES["full-upgrade"]="[Action] Full System Upgrade"
+APP_NAMES["system-cleanup"]="[Action] System Cleanup (Cache/Orphans)"
+APP_NAMES["install-nerd-fonts"]="[Action] Install Nerd Fonts (JetBrains)"
+
 # 1. System & Utilities
-CATEGORY_APPS["System"]="full-upgrade htop btop neofetch fastfetch curl wget git tmux zsh fish fzf ripgrep bat eza unzip p7zip vim neovim"
-APP_NAMES["full-upgrade"]="[Full System Upgrade]"
+CATEGORY_APPS["System"]="htop btop neofetch fastfetch curl wget git tmux zsh fish fzf ripgrep bat eza unzip p7zip vim neovim mc ranger tlp ufw gufw timeshift bleachbit stow"
 APP_NAMES["htop"]="Htop"
 APP_NAMES["btop"]="Btop++"
 APP_NAMES["neofetch"]="Neofetch"
@@ -87,9 +92,17 @@ APP_NAMES["unzip"]="Unzip"
 APP_NAMES["p7zip"]="7-Zip"
 APP_NAMES["vim"]="Vim"
 APP_NAMES["neovim"]="Neovim"
+APP_NAMES["mc"]="Midnight Commander"
+APP_NAMES["ranger"]="Ranger (File Manager)"
+APP_NAMES["tlp"]="TLP (Power Mgmt)"
+APP_NAMES["ufw"]="UFW (Firewall)"
+APP_NAMES["gufw"]="GUFW (Firewall UI)"
+APP_NAMES["timeshift"]="Timeshift (Backups)"
+APP_NAMES["bleachbit"]="BleachBit (Cleaner)"
+APP_NAMES["stow"]="GNU Stow"
 
 # 2. Desktop Environments & Tools
-CATEGORY_APPS["Desktop"]="gnome-shell kde-standard xfce4 i3-wm sway rofi dunst polybar alacritty kitty terminator"
+CATEGORY_APPS["Desktop"]="gnome-shell kde-standard xfce4 i3-wm sway rofi dunst polybar alacritty kitty terminator flameshot peek feh nitrogen picom lxappearance arandr"
 APP_NAMES["gnome-shell"]="GNOME Desktop"
 APP_NAMES["kde-standard"]="KDE Plasma"
 APP_NAMES["xfce4"]="XFCE Desktop"
@@ -101,9 +114,16 @@ APP_NAMES["polybar"]="Polybar"
 APP_NAMES["alacritty"]="Alacritty Terminal"
 APP_NAMES["kitty"]="Kitty Terminal"
 APP_NAMES["terminator"]="Terminator"
+APP_NAMES["flameshot"]="Flameshot (Screenshots)"
+APP_NAMES["peek"]="Peek (GIF Recorder)"
+APP_NAMES["feh"]="Feh (Wallpaper)"
+APP_NAMES["nitrogen"]="Nitrogen (Wallpaper)"
+APP_NAMES["picom"]="Picom (Compositor)"
+APP_NAMES["lxappearance"]="LXAppearance"
+APP_NAMES["arandr"]="Arandr (Screen Layout)"
 
 # 3. Development
-CATEGORY_APPS["Development"]="python3 nodejs npm go rustc cargo gcc make cmake docker.io docker-compose jq"
+CATEGORY_APPS["Development"]="python3 nodejs npm go rustc cargo gcc make cmake docker.io docker-compose jq lazygit clang gdb valgrind shellcheck yarn ruby php default-jdk"
 APP_NAMES["python3"]="Python 3"
 APP_NAMES["nodejs"]="Node.js"
 APP_NAMES["npm"]="NPM"
@@ -116,69 +136,112 @@ APP_NAMES["cmake"]="CMake"
 APP_NAMES["docker.io"]="Docker"
 APP_NAMES["docker-compose"]="Docker Compose"
 APP_NAMES["jq"]="JQ (JSON Processor)"
+APP_NAMES["lazygit"]="Lazygit"
+APP_NAMES["clang"]="Clang"
+APP_NAMES["gdb"]="GDB (Debugger)"
+APP_NAMES["valgrind"]="Valgrind"
+APP_NAMES["shellcheck"]="ShellCheck"
+APP_NAMES["yarn"]="Yarn"
+APP_NAMES["ruby"]="Ruby"
+APP_NAMES["php"]="PHP"
+APP_NAMES["default-jdk"]="Java (OpenJDK)"
 
-# 4. Multimedia (Native)
-CATEGORY_APPS["Multimedia"]="vlc mpv ffmpeg gimp inkscape obs-studio"
+# 4. Office & Productivity
+CATEGORY_APPS["Office"]="libreoffice thunderbird obsidian-flatpak zathura okular gparted transmission-gtk remmina"
+APP_NAMES["libreoffice"]="LibreOffice"
+APP_NAMES["thunderbird"]="Thunderbird"
+APP_NAMES["obsidian-flatpak"]="Obsidian (via Flatpak)" 
+APP_NAMES["zathura"]="Zathura (PDF)"
+APP_NAMES["okular"]="Okular (PDF)"
+APP_NAMES["gparted"]="GParted"
+APP_NAMES["transmission-gtk"]="Transmission"
+APP_NAMES["remmina"]="Remmina (Ramonte Desktop)"
+
+# 5. Multimedia (Native)
+CATEGORY_APPS["Multimedia"]="vlc mpv ffmpeg gimp inkscape obs-studio kdenlive audacity mixxx handbrake shotcut"
 APP_NAMES["vlc"]="VLC Media Player"
 APP_NAMES["mpv"]="MPV Player"
 APP_NAMES["ffmpeg"]="FFmpeg"
 APP_NAMES["gimp"]="GIMP"
 APP_NAMES["inkscape"]="Inkscape"
 APP_NAMES["obs-studio"]="OBS Studio"
+APP_NAMES["kdenlive"]="Kdenlive"
+APP_NAMES["audacity"]="Audacity"
+APP_NAMES["mixxx"]="Mixxx"
+APP_NAMES["handbrake"]="Handbrake"
+APP_NAMES["shotcut"]="Shotcut"
 
-# 5. Native Browsers
-CATEGORY_APPS["Browsers"]="firefox chromium-browser brave-browser lynx"
+# 6. Native Browsers
+CATEGORY_APPS["Browsers"]="firefox chromium-browser brave-browser lynx torbrowser-launcher links2 qutebrowser"
 APP_NAMES["firefox"]="Firefox"
 APP_NAMES["chromium-browser"]="Chromium"
 APP_NAMES["brave-browser"]="Brave"
 APP_NAMES["lynx"]="Lynx (Terminal Browser)"
+APP_NAMES["torbrowser-launcher"]="Tor Browser"
+APP_NAMES["links2"]="Links2"
+APP_NAMES["qutebrowser"]="Qutebrowser"
 
-# 6. Native Games
-CATEGORY_APPS["Games"]="steam-installer lutris retroarch minetest"
+# 7. Native Games
+CATEGORY_APPS["Games"]="steam-installer lutris retroarch minetest supertuxkart openttd 0ad wesnoth"
 APP_NAMES["steam-installer"]="Steam"
 APP_NAMES["lutris"]="Lutris"
 APP_NAMES["retroarch"]="RetroArch"
 APP_NAMES["minetest"]="Minetest"
+APP_NAMES["supertuxkart"]="SuperTuxKart"
+APP_NAMES["openttd"]="OpenTTD"
+APP_NAMES["0ad"]="0 A.D."
+APP_NAMES["wesnoth"]="Battle for Wesnoth"
 
-# 7. Flatpak Setup
+# 8. Flatpak Setup
 CATEGORY_APPS["Flatpak_Setup"]="flatpak-setup"
 APP_NAMES["flatpak-setup"]="[Enable Flatpak & Flathub]"
 
-# 8. Flatpak Categories
-CATEGORY_APPS["FP_Essentials"]="com.github.tchx84.Flatseal io.github.marcus_s.Warehouse com.bitwarden.desktop org.videolan.VLC com.spotify.Client"
+# 9. Flatpak Categories
+CATEGORY_APPS["FP_Essentials"]="com.github.tchx84.Flatseal io.github.marcus_s.Warehouse com.bitwarden.desktop org.videolan.VLC com.spotify.Client org.standardnotes.standardnotes net.ankiweb.Anki org.keepassxc.KeePassXC"
 APP_NAMES["com.github.tchx84.Flatseal"]="Flatseal (Permissions)"
 APP_NAMES["io.github.marcus_s.Warehouse"]="Warehouse (Manager)"
 APP_NAMES["com.bitwarden.desktop"]="Bitwarden"
 APP_NAMES["org.videolan.VLC"]="VLC (Flatpak)"
 APP_NAMES["com.spotify.Client"]="Spotify"
+APP_NAMES["org.standardnotes.standardnotes"]="Standard Notes"
+APP_NAMES["net.ankiweb.Anki"]="Anki"
+APP_NAMES["org.keepassxc.KeePassXC"]="KeePassXC"
 
-CATEGORY_APPS["FP_Social"]="com.discordapp.Discord com.slack.Slack org.telegram.desktop org.signal.Signal us.zoom.Zoom com.microsoft.Teams"
+CATEGORY_APPS["FP_Social"]="com.discordapp.Discord com.slack.Slack org.telegram.desktop org.signal.Signal us.zoom.Zoom com.microsoft.Teams com.whatsapp.Desktop com.viber.Viber"
 APP_NAMES["com.discordapp.Discord"]="Discord"
 APP_NAMES["com.slack.Slack"]="Slack"
 APP_NAMES["org.telegram.desktop"]="Telegram"
 APP_NAMES["org.signal.Signal"]="Signal"
 APP_NAMES["us.zoom.Zoom"]="Zoom"
 APP_NAMES["com.microsoft.Teams"]="Microsoft Teams"
+APP_NAMES["com.whatsapp.Desktop"]="WhatsApp"
+APP_NAMES["com.viber.Viber"]="Viber"
 
-CATEGORY_APPS["FP_Creative"]="org.gimp.GIMP org.inkscape.Inkscape org.blender.Blender org.kde.kdenlive org.darktable.Darktable com.obsproject.Studio"
+CATEGORY_APPS["FP_Creative"]="org.gimp.GIMP org.inkscape.Inkscape org.blender.Blender org.kde.kdenlive org.darktable.Darktable com.obsproject.Studio org.audacityteam.Audacity org.freecadweb.FreeCAD"
 APP_NAMES["org.gimp.GIMP"]="GIMP (Flatpak)"
 APP_NAMES["org.inkscape.Inkscape"]="Inkscape (Flatpak)"
 APP_NAMES["org.blender.Blender"]="Blender"
 APP_NAMES["org.kde.kdenlive"]="Kdenlive"
 APP_NAMES["org.darktable.Darktable"]="Darktable"
 APP_NAMES["com.obsproject.Studio"]="OBS Studio (Flatpak)"
+APP_NAMES["org.audacityteam.Audacity"]="Audacity (Flatpak)"
+APP_NAMES["org.freecadweb.FreeCAD"]="FreeCAD"
 
-CATEGORY_APPS["FP_Dev"]="com.visualstudio.code com.sublimetext.three com.getpostman.Postman com.google.AndroidStudio"
+CATEGORY_APPS["FP_Dev"]="com.visualstudio.code com.sublimetext.three com.getpostman.Postman com.google.AndroidStudio com.jetbrains.IntelliJ-IDEA-Community com.jetbrains.PyCharm-Community"
 APP_NAMES["com.visualstudio.code"]="VS Code"
 APP_NAMES["com.sublimetext.three"]="Sublime Text"
 APP_NAMES["com.getpostman.Postman"]="Postman"
 APP_NAMES["com.google.AndroidStudio"]="Android Studio"
+APP_NAMES["com.jetbrains.IntelliJ-IDEA-Community"]="IntelliJ IDEA"
+APP_NAMES["com.jetbrains.PyCharm-Community"]="PyCharm"
 
-CATEGORY_APPS["FP_Games"]="com.valvesoftware.Steam net.lutris.Lutris org.libretro.RetroArch com.mojang.Minecraft"
+CATEGORY_APPS["FP_Games"]="com.valvesoftware.Steam net.lutris.Lutris org.libretro.RetroArch com.mojang.Minecraft com.heroicgameslauncher.hgl org.prismlauncher.PrismLauncher"
 APP_NAMES["com.valvesoftware.Steam"]="Steam (Flatpak)"
 APP_NAMES["net.lutris.Lutris"]="Lutris (Flatpak)"
 APP_NAMES["org.libretro.RetroArch"]="RetroArch (Flatpak)"
 APP_NAMES["com.mojang.Minecraft"]="Minecraft Launcher"
+APP_NAMES["com.heroicgameslauncher.hgl"]="Heroic Games Launcher"
+APP_NAMES["org.prismlauncher.PrismLauncher"]="Prism Launcher (Minecraft)"
 
 # Internal State
 CURRENT_CAT_IDX=0
@@ -500,46 +563,90 @@ main() {
         local total_steps=0
         local current_step=0
     
-        # Calculate steps
-        if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)) || true; fi
-        if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)) || true; fi
+    # Calculate steps
+    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)) || true; fi
+    if [[ "${SELECTED["system-cleanup"]:-false}" == "true" ]]; then ((total_steps++)) || true; fi
+    if [[ "${SELECTED["install-nerd-fonts"]:-false}" == "true" ]]; then ((total_steps++)) || true; fi
+    if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)) || true; fi
+    
+    local native_list=()
+    for app in "${!SELECTED[@]}"; do
+        if [[ "${SELECTED[$app]}" == "true" && $app != "flatpak-setup" && $app != "full-upgrade" && $app != "system-cleanup" && $app != "install-nerd-fonts" && $app != com.* && $app != org.* && $app != net.* && $app != io.* && $app != us.* ]]; then
+            native_list+=("$app")
+        fi
+    done
+    if [[ ${#native_list[@]} -gt 0 ]]; then ((total_steps++)) || true; fi
+
+    local fp_list=()
+    for app in "${!SELECTED[@]}"; do
+        if [[ "${SELECTED[$app]}" == "true" && ($app == com.* || $app == org.* || $app == net.* || $app == io.* || $app == us.*) ]]; then
+            fp_list+=("$app")
+            ((total_steps++)) || true
+        fi
+    done
+
+    if [[ $total_steps -eq 0 ]]; then
+        echo -e "${YELLOW}No software selected.${RESET}"
+        read -rsn1 -p "Press any key to return..."
+        continue
+    fi
+
+    # 1. System Upgrade
+    if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then
+        ((current_step++)) || true
+        draw_progress $current_step $total_steps "System Upgrade (Wait...)"
+        # We don't nullify everything, to allow sudo prompts
+        case "$PKG_MGR" in
+            apt) sudo apt-get update && sudo apt-get full-upgrade -y || true ;;
+            dnf) sudo dnf upgrade -y || true ;;
+            pacman) sudo pacman -Syu --noconfirm || true ;;
+            zypper) sudo zypper dup -y || true ;;
+            apk) sudo apk upgrade || true ;;
+            xbps) sudo xbps-install -Su -y || true ;;
+        esac
+    fi
+
+    # 2. System Cleanup
+    if [[ "${SELECTED["system-cleanup"]:-false}" == "true" ]]; then
+        ((current_step++)) || true
+        draw_progress $current_step $total_steps "Cleaning System..."
+        case "$PKG_MGR" in
+            apt) sudo apt-get autoremove -y && sudo apt-get autoclean || true ;;
+            dnf) sudo dnf autoremove -y && sudo dnf clean all || true ;;
+            pacman) sudo pacman -Rns $(pacman -Qdtq) --noconfirm 2>/dev/null; sudo pacman -Sc --noconfirm || true ;;
+            zypper) sudo zypper clean --all || true ;;
+            apk) echo "Skipping cleanup for apk" ;;
+            xbps) sudo xbps-remove -Oy || true ;;
+        esac
+    fi
+
+    # 3. Install Nerd Fonts
+    if [[ "${SELECTED["install-nerd-fonts"]:-false}" == "true" ]]; then
+        ((current_step++)) || true
+        draw_progress $current_step $total_steps "Installing Nerd Fonts..."
         
-        local native_list=()
-        for app in "${!SELECTED[@]}"; do
-            if [[ "${SELECTED[$app]}" == "true" && $app != "flatpak-setup" && $app != "full-upgrade" && $app != com.* && $app != org.* && $app != net.* && $app != io.* && $app != us.* ]]; then
-                native_list+=("$app")
-            fi
-        done
-        if [[ ${#native_list[@]} -gt 0 ]]; then ((total_steps++)) || true; fi
-    
-        local fp_list=()
-        for app in "${!SELECTED[@]}"; do
-            if [[ "${SELECTED[$app]}" == "true" && ($app == com.* || $app == org.* || $app == net.* || $app == io.* || $app == us.*) ]]; then
-                fp_list+=("$app")
-                ((total_steps++)) || true
-            fi
-        done
-    
-        if [[ $total_steps -eq 0 ]]; then
-            echo -e "${YELLOW}No software selected.${RESET}"
-            read -rsn1 -p "Press any key to return..."
-            continue
+        font_dir="$HOME/.local/share/fonts"
+        mkdir -p "$font_dir"
+        
+        # Download JetBrains Mono Nerd Font
+        local font_url="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.1.1/JetBrainsMono.zip"
+        if command -v curl &>/dev/null; then
+            curl -fLo "$font_dir/JetBrainsMono.zip" "$font_url" || true
+        elif command -v wget &>/dev/null; then
+            wget -O "$font_dir/JetBrainsMono.zip" "$font_url" || true
         fi
-    
-        # 1. System Upgrade
-        if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then
-            ((current_step++)) || true
-            draw_progress $current_step $total_steps "System Upgrade (Wait...)"
-            # We don't nullify everything, to allow sudo prompts
-            case "$PKG_MGR" in
-                apt) sudo apt-get update && sudo apt-get full-upgrade -y || true ;;
-                dnf) sudo dnf upgrade -y || true ;;
-                pacman) sudo pacman -Syu --noconfirm || true ;;
-                zypper) sudo zypper dup -y || true ;;
-                apk) sudo apk upgrade || true ;;
-                xbps) sudo xbps-install -Su -y || true ;;
-            esac
+        
+        if [[ -f "$font_dir/JetBrainsMono.zip" ]]; then
+             if command -v unzip &>/dev/null; then
+                 unzip -o "$font_dir/JetBrainsMono.zip" -d "$font_dir" >/dev/null 2>&1 || true
+                 rm "$font_dir/JetBrainsMono.zip"
+                 # Refresh cache if fc-cache exists
+                 if command -v fc-cache &>/dev/null; then
+                     fc-cache -f "$font_dir" || true
+                 fi
+             fi
         fi
+    fi
     
         # 2. Flatpak Setup
         if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
