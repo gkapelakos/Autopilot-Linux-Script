@@ -1,24 +1,45 @@
 #!/usr/bin/env bash
 
-# Autopilot Linux Script - Modular Rebuild
-# Version: 1.0.0
-# Description: Interactive Bash-based software installer for Linux
-
-# --- Core Setup ---
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# --- Core Configuration ---
 VERSION="1.0.0"
 TITLE="Autopilot Linux Installer"
+GITHUB_RAW="https://raw.githubusercontent.com/gkapelakos/Autopilot-Linux-Script/main"
 
-# Source Data First
-source "$SCRIPT_DIR/data/packages.sh"
+# --- Module Loader ---
+# Enables both local development and one-liner remote execution
+if [[ -n "${BASH_SOURCE[0]}" ]]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+else
+    SCRIPT_DIR="$(pwd)"
+fi
 
-# Source Modules
-source "$SCRIPT_DIR/lib/utils.sh"
-source "$SCRIPT_DIR/lib/os_detect.sh"
-source "$SCRIPT_DIR/lib/ui.sh"
-source "$SCRIPT_DIR/lib/installer.sh"
-source "$SCRIPT_DIR/lib/profiles.sh"
-source "$SCRIPT_DIR/lib/updater.sh"
+load_module() {
+    local path=$1
+    if [[ -f "$SCRIPT_DIR/$path" ]]; then
+        source "$SCRIPT_DIR/$path"
+    else
+        # Fallback to remote if local file is missing (e.g. running via curl | bash)
+        # We use a temporary file to avoid issues with some shells and source <()
+        local tmp_mod=$(mktemp)
+        if curl -fsSL "$GITHUB_RAW/$path" -o "$tmp_mod"; then
+            source "$tmp_mod"
+            rm "$tmp_mod"
+        else
+            echo -e "\e[31mError: Failed to load module $path from $GITHUB_RAW\e[0m" >&2
+            rm -f "$tmp_mod"
+            exit 1
+        fi
+    fi
+}
+
+# Load Data & Modules
+load_module "data/packages.sh"
+load_module "lib/utils.sh"
+load_module "lib/os_detect.sh"
+load_module "lib/ui.sh"
+load_module "lib/installer.sh"
+load_module "lib/profiles.sh"
+load_module "lib/updater.sh"
 
 # --- Globals & State ---
 declare -A SELECTED

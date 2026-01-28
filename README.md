@@ -31,6 +31,16 @@ A robust, modular, and distro-agnostic terminal software installer for Linux. Bu
 
 ## 🚀 Quick Start
 
+### The One-Liner (Run with curl)
+The easiest way to run Autopilot is directly from GitHub. The script automatically fetches its modules as needed:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/gkapelakos/Autopilot-Linux-Script/main/autopilot.sh | bash
+```
+
+### Manual Installation (Recommended for regular use)
+For better performance and offline access, clone the repository:
+
 1. **Clone the repository**:
    ```bash
    git clone https://github.com/gkapelakos/Autopilot-Linux-Script.git
