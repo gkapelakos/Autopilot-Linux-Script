@@ -18,12 +18,17 @@ First off, thank you for considering contributing to Autopilot! It's people like
 3. **Test your changes**: Try to test on at least one other distribution (e.g., if you use Ubuntu, test on Fedora/Arch via VM/Docker) to ensure the logic remains agnostic.
 4. **Follow the style**: Use the existing indentation (4 spaces) and commenting style.
 
-## Script Structure
+## Script Structure (v1.0+)
 
-- `detect_pkg_manager()`: Logic for OS detection.
-- `draw_ui()`: The main rendering loop.
-- `draw_progress()`: Our custom progress bar implementation.
-- `CATEGORY_APPS`: The associative array where all software lists are stored.
+The script is now modular to improve maintainability:
+
+- **`autopilot.sh`**: The main entry point and event loop.
+- **`lib/os_detect.sh`**: Logic for OS and package manager detection.
+- **`lib/ui.sh`**: Rendering logic and terminal state management.
+- **`lib/installer.sh`**: Core installation functions for native and Flatpak apps.
+- **`lib/profiles.sh`**: Preset/profile logic.
+- **`data/packages.sh`**: The source of truth for all software categories and names.
+- **`lib/utils.sh`**: Logging, colors, and shared helper functions.
 
 ## Code of Conduct
 

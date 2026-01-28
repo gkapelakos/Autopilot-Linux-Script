@@ -15,72 +15,79 @@
                                             $$/                                   
 ```
 
-A polished, interactive, and distro-agnostic terminal software installer for Linux. Built with pure Bash, it provides a professional TUI (Terminal User Interface) with no external dependencies like `dialog` or `whiptail`.
+A robust, modular, and distro-agnostic terminal software installer for Linux. Built with modern Bash practices, it provides a professional TUI (Terminal User Interface) with no external dependencies.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Shell](https://img.shields.io/badge/shell-bash-green.svg)
 
-## Features
+## 🌟 Key Improvements in v1.0.0
 
-- **Interactive TUI**: Keyboard-only navigation (↑ ↓ ← →), space to select, enter to install.
-- **Distro Agnostic**: Automatically detects and uses `apt`, `dnf`, `pacman`, `zypper`, `apk`, and `xbps`.
-- **Flatpak Integration**: Seamlessly sets up Flatpak/Flathub and installs sandboxed apps.
-- **System Maintenance**: Built-in options for full system upgrades and cleanups.
-- **Visual Feedback**: Real-time progress bars and download speed indicators.
-- **Zero Dependencies**: Runs on any fresh install with just `bash` and `curl`.
-- **Safe & Robust**: Handles interrupts (SIGINT) gracefully and restores your terminal state.
+- **Modular Architecture**: Clean separation between UI, logic, package data, and utilities.
+- **Robust Package Handling**: Detects if software is already installed to prevent redundant work.
+- **Presets & Profiles**: Quick-select apps for "Dev" or "Minimal" environments with a single keypress.
+- **Logging & Debugging**: Detailed logs in `./logs/` and a new `--debug` mode.
+- **Dry-Run Mode**: Preview what the script *would* do without touching your system using `--dry-run`.
+- **Self-Update**: Easily pull the latest version directly from GitHub using `--update`.
 
-## Quick Start
+## 🚀 Quick Start
 
-You can run the script directly from GitHub with:
+1. **Clone the repository**:
+   ```bash
+   git clone https://github.com/gkapelakos/Autopilot-Linux-Script.git
+   cd Autopilot-Linux-Script
+   ```
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/gkapelakos/Autopilot-Linux-Script/main/autopilot.sh | bash
-```
+2. **Run the script**:
+   ```bash
+   ./autopilot.sh
+   ```
 
-*Note: Always inspect scripts from the internet before running them.*
+## �️ Command Line Options
 
-## Supported Applications
+| Option | Description |
+| :--- | :--- |
+| `--debug` | Enable detailed debug output in the terminal. |
+| `--dry-run` | Show installation steps without actually installing anything. |
+| `--update` | Check for and apply updates from the GitHub repository. |
 
-The script comes pre-loaded with curated categories of essential software:
-
-### 🖥️ System & Utilities
-`htop` `btop` `curl` `wget` `git` `tmux` `zsh` `fish` `fzf` `ripgrep` `bat` `eza` `unzip` `7zip` `vim` `neovim`
-
-### 🎨 Desktop & Creative
-`gnome-shell` `kde-plasma` `xfce4` `i3-wm` `sway` `rofi` `dunst` `polybar` `alacritty` `kitty` `terminator` `gimp` `inkscape` `blender` `obs-studio` `kdenlive` `darktable`
-
-### 🛠️ Development
-`python3` `nodejs` `npm` `go` `rust` `cargo` `gcc` `make` `cmake` `docker` `docker-compose` `jq` `vscode` `sublime-text` `postman` `android-studio`
-
-### 🌐 Browsers & Social
-`firefox` `chromium` `brave` `lynx` `discord` `slack` `telegram` `signal` `zoom` `teams`
-
-### 🎮 Games & Multimedia
-`steam` `lutris` `retroarch` `minetest` `vlc` `mpv` `ffmpeg` `spotify` `minecraft-launcher`
-
-## Usage & Actions
-
-The interface is designed for speed and simplicity.
+## 🎮 Navigation & Keyboard
 
 | Key | Action |
 | :--- | :--- |
-| **Arrow Keys** | Navigate between categories (Left/Right) and items (Up/Down). |
-| **Space** | Toggle selection of an item. |
-| **Enter** | **Install**: Begin the installation process for selected items. |
-| **Q** | **Quit**: Exit the script immediately. |
+| **Arrow Keys** | Navigate categories (Left/Right) and apps (Up/Down). |
+| **Space** | Toggle selection of an individual app. |
+| **P** | Open the **Profiles** menu (Minimal/Dev/Full/Clear). |
+| **Enter** | **Begin Deployment** of all selected items. |
+| **Q** | **Quit** safely and restore terminal state. |
 
-### Available Actions
-1.  **Full System Upgrade**: Select the `[Full System Upgrade]` item in the System category to update all your existing packages before installing new ones.
-2.  **Flatpak Setup**: Select `[Enable Flatpak & Flathub]` to automatically install the Flatpak daemon and add the Flathub remote repository.
-3.  **Bulk Install**: Select multiple apps across different categories and install them all in one go.
+## 📁 Project Structure
 
-## Requirements
+- `autopilot.sh`: The main entry point.
+- `lib/ui.sh`: TUI drawing and input handling.
+- `lib/installer.sh`: Distro-agnostic installation logic.
+- `lib/os_detect.sh`: System and package manager detection.
+- `lib/profiles.sh`: Preset selection logic.
+- `lib/utils.sh`: Logging, colors, and shared constants.
+- `data/packages.sh`: Categorized list of supported software.
+- `logs/`: Directory for timestamped installation logs.
+
+## 📦 Supported Package Managers
+
+Autopilot automatically detects and uses the native manager for your distro:
+- **APT**: Ubuntu, Debian, Mint, Pop!_OS
+- **DNF**: Fedora, RHEL, CentOS
+- **Pacman**: Arch, Manjaro, EndeavourOS
+- **Zypper**: OpenSUSE
+- **APK**: Alpine Linux
+- **XBPS**: Void Linux
+- **Flatpak**: Cross-distro support via Flathub
+
+## 📜 Requirements
 
 - **Bash 4.0+**
-- **tput** (Standard on most Linux distributions)
-- **sudo** permissions (The script will prompt for your password before installation begins)
+- **tput** (Standard on almost all Linux environments)
+- **sudo** permissions (Requested only at start of installation)
 
-## License
+## 📄 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

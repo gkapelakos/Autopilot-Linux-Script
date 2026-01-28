@@ -1,0 +1,7 @@
+# Autopilot Logs
+logs/
+
+# Shell artifacts
+*.log
+*.swp
+*~
