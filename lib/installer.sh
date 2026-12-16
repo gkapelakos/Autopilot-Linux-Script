@@ -15,7 +15,7 @@ is_installed() {
     # Handle Flatpaks
     if [[ "$app" == com.* || "$app" == org.* || "$app" == net.* || "$app" == io.* || "$app" == us.* ]]; then
         if command -v flatpak &>/dev/null; then
-            flatpak list --installed | grep -q "$app" && return 0
+            flatpak list --app --columns=application | grep -Fx "$app" >/dev/null && return 0
         fi
         return 1
     fi
@@ -27,7 +27,7 @@ is_installed() {
         pacman) pacman -Qi "$app" &>/dev/null && return 0 ;;
         zypper) rpm -q "$app" &>/dev/null && return 0 ;;
         apk) apk info -e "$app" &>/dev/null && return 0 ;;
-        xbps) xbps-query -R "$app" &>/dev/null && return 0 ;;
+        xbps) xbps-query -p pkgver "$app" &>/dev/null && return 0 ;;
     esac
 
     return 1
@@ -78,13 +78,13 @@ run_nerd_fonts_install() {
     fi
 
     local font_dir="$HOME/.local/share/fonts"
-    mkdir -p "$font_dir"
+    mkdir -p "$font_dir" || return 1
     local font_url="https://github.com/ryanoasis/nerd-fonts/releases/download/v3.1.1/JetBrainsMono.zip"
     
     if command -v curl &>/dev/null; then
-        curl -fLo "$font_dir/JetBrainsMono.zip" "$font_url"
+        curl -fLo "$font_dir/JetBrainsMono.zip" "$font_url" || return 1
     elif command -v wget &>/dev/null; then
-        wget -O "$font_dir/JetBrainsMono.zip" "$font_url"
+        wget -O "$font_dir/JetBrainsMono.zip" "$font_url" || return 1
     else
         log "ERROR" "Neither curl nor wget found. Cannot download fonts."
         return 1
@@ -92,7 +92,7 @@ run_nerd_fonts_install() {
     
     if [[ -f "$font_dir/JetBrainsMono.zip" ]]; then
         if command -v unzip &>/dev/null; then
-            unzip -o "$font_dir/JetBrainsMono.zip" -d "$font_dir" >/dev/null 2>&1
+            unzip -o "$font_dir/JetBrainsMono.zip" -d "$font_dir" >/dev/null 2>&1 || return 1
             rm "$font_dir/JetBrainsMono.zip"
             if command -v fc-cache &>/dev/null; then
                 fc-cache -f "$font_dir"
@@ -113,9 +113,9 @@ run_flatpak_setup() {
     fi
 
     if ! command -v flatpak &>/dev/null; then
-        $INSTALL_CMD flatpak
+        $INSTALL_CMD flatpak || return 1
     fi
-    sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+    sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo || return 1
     FLATPAK_INSTALLED=true
 }
 
@@ -142,17 +142,5 @@ install_flatpak_app() {
         return 0
     fi
 
-    local cmd="flatpak install -y flathub $app"
-    if command -v stdbuf &>/dev/null; then
-        cmd="stdbuf -oL $cmd"
-    fi
-
-    ($cmd 2>&1) | while read -r line; do
-        if [[ "$line" =~ ([0-9.]+\ [KMG]B/s) ]]; then
-            speed="${BASH_REMATCH[1]}"
-            # We can't easily update the outer UI progress from here without a pipe or shared state
-            # but we log it.
-            log "DEBUG" "Download speed for $app: $speed"
-        fi
-    done
+    flatpak install -y flathub "$app"
 }

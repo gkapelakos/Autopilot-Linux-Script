@@ -39,7 +39,7 @@ apply_profile() {
 
 # Profile Selection Menu (Simple overlay or handled in main)
 show_profiles_menu() {
-    tput smcup; clear
+    clear
     echo -e "${BOLD}${RED}Select a Profile to Auto-Select Packages:${RESET}\n"
     echo -e " 1) ${BOLD}Minimal${RESET} - Essential CLI tools only"
     echo -e " 2) ${BOLD}Dev${RESET}     - Full development suite (Python, Node, Docker, etc.)"
@@ -47,7 +47,7 @@ show_profiles_menu() {
     echo -e " 4) ${BOLD}Clear All${RESET}"
     echo -e "\n q) ${DIM}Return to Main Menu${RESET}"
     
-    read -rsn1 choice
+    read -rsn1 choice || exit 1
     case "$choice" in
         1) apply_profile "Minimal" ;;
         2) apply_profile "Dev" ;;

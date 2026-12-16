@@ -6,9 +6,9 @@
 CATEGORIES=("Actions" "System" "Desktop" "Development" "Office" "Multimedia" "Browsers" "Games" "Flatpak_Setup")
 FP_CATEGORIES=("FP_Essentials" "FP_Social" "FP_Creative" "FP_Dev" "FP_Games")
 
-declare -A CATEGORY_APPS
-declare -A APP_NAMES
-declare -A APP_DESCRIPTIONS
+declare -gA CATEGORY_APPS
+declare -gA APP_NAMES
+declare -gA APP_DESCRIPTIONS
 
 # 0. Actions (Meta-operations)
 CATEGORY_APPS["Actions"]="full-upgrade system-cleanup install-nerd-fonts"

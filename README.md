@@ -1,103 +1,58 @@
-# Autopilot Linux Installer
+# Autopilot
 
-```text
-      ______               __                          __  __              __     
-     /      \             /  |                        /  |/  |            /  |    
-    /$$$$$$  | __    __  _$$ |_     ______    ______  $$/ $$ |  ______   _$$ |_   
-    $$ |__$$ |/  |  /  |/ $$   |   /      \  /      \ /  |$$ | /      \ / $$   |  
-    $$    $$ |$$ |  $$ |$$$$$$/   /$$$$$$  |/$$$$$$  |$$ |$$ |/$$$$$$  |$$$$$$/   
-    $$$$$$$$ |$$ |  $$ |  $$ | __ $$ |  $$ |$$ |  $$ |$$ |$$ |$$ |  $$ |  $$ | __ 
-    $$ |  $$ |$$ \__$$ |  $$ |/  |$$ \__$$ |$$ |__$$ |$$ |$$ |$$ \__$$ |  $$ |/  |
-    $$ |  $$ |$$    $$/   $$  $$/ $$    $$/ $$    $$/ $$ |$$ |$$    $$/   $$  $$/ 
-    $$/   $$/  $$$$$$/     $$$$/   $$$$$$/  $$$$$$$/  $$/ $$/  $$$$$$/     $$$$/  
-                                            $$ |                                  
-                                            $$ |                                  
-                                            $$/                                   
-```
-
-A robust, modular, and distro-agnostic terminal software installer for Linux. Built with modern Bash practices, it provides a professional TUI (Terminal User Interface) with no external dependencies.
-
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![Shell](https://img.shields.io/badge/shell-bash-green.svg)
-
-## 🌟 Key Improvements in v1.0.0
-
-- **Modular Architecture**: Clean separation between UI, logic, package data, and utilities.
-- **Robust Package Handling**: Detects if software is already installed to prevent redundant work.
-- **Presets & Profiles**: Quick-select apps for "Dev" or "Minimal" environments with a single keypress.
-- **Logging & Debugging**: Detailed logs in `./logs/` and a new `--debug` mode.
-- **Dry-Run Mode**: Preview what the script *would* do without touching your system using `--dry-run`.
-- **Self-Update**: Easily pull the latest version directly from GitHub using `--update`.
-
-## 🚀 Quick Start
-
-### The One-Liner (Run with curl)
-The easiest way to run Autopilot is directly from GitHub. The script automatically fetches its modules as needed:
+Choose software for a Linux machine, review what will change, then apply it.
+Autopilot checks for installed packages and shows which ones it will skip.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/gkapelakos/Autopilot-Linux-Script/main/autopilot.sh | bash
+git clone https://github.com/gkapelakos/Autopilot-Linux-Script.git
+cd Autopilot-Linux-Script
+./autopilot.sh --dry-run
 ```
 
-### Manual Installation (Recommended for regular use)
-For better performance and offline access, clone the repository:
+Preview mode writes a session log under `./logs/`. It never requests sudo or
+installs packages. Run `./autopilot.sh` for live mode.
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/gkapelakos/Autopilot-Linux-Script.git
-   cd Autopilot-Linux-Script
-   ```
+```text
+  AUTOPILOT    /    PREVIEW    /    1 selected
+  Debian GNU/Linux 12   /   apt
+------------------------------------------------
+  < System >   2/9    Item 1/26
+  [x] Htop
+  [ ] Btop++
+  [ ] Neofetch
+  [ ] Fastfetch
+------------------------------------------------
+  ID   htop
+  Arrows move   Space toggle   P profiles
+  Enter review   Q quit
+```
 
-2. **Run the script**:
-   ```bash
-   ./autopilot.sh
-   ```
+Use left and right to change categories, up and down to move within a list.
+Vim keys work too. **P** adds a profile to your selection. **P** then **4**
+clears it. Select Flatpak setup to reveal Flathub categories on a machine
+without Flatpak.
 
-## �️ Command Line Options
+**Enter** opens a review in the normal terminal so long lists stay in scrollback.
+In live mode, type **y** and press Enter to apply. A blank answer returns to
+the menu. Check system actions carefully. Upgrades and cleanup can replace
+or remove packages. Autopilot does not roll back earlier steps after a failure.
 
-| Option | Description |
-| :--- | :--- |
-| `--debug` | Enable detailed debug output in the terminal. |
-| `--dry-run` | Show installation steps without actually installing anything. |
-| `--update` | Check for and apply updates from the GitHub repository. |
+## Requirements
 
-## 🎮 Navigation & Keyboard
+Use Bash 4.2+, tput, stty and a controlling terminal at least 48 columns by
+10 rows. After resizing, press a navigation key to redraw. Live installation
+requires sudo. Font installation also needs curl or wget and unzip.
 
-| Key | Action |
-| :--- | :--- |
-| **Arrow Keys** | Navigate categories (Left/Right) and apps (Up/Down). |
-| **Space** | Toggle selection of an individual app. |
-| **P** | Open the **Profiles** menu (Minimal/Dev/Full/Clear). |
-| **Enter** | **Begin Deployment** of all selected items. |
-| **Q** | **Quit** safely and restore terminal state. |
+Autopilot detects apt, dnf, pacman, zypper, apk and xbps. Package names and
+availability vary between distributions. Preview checks installed status,
+without resolving dependencies or checking repository availability.
 
-## 📁 Project Structure
+Use `--debug` for diagnostic output. Run `--update` separately from a Git
+checkout on main to check for a fast-forward update.
 
-- `autopilot.sh`: The main entry point.
-- `lib/ui.sh`: TUI drawing and input handling.
-- `lib/installer.sh`: Distro-agnostic installation logic.
-- `lib/os_detect.sh`: System and package manager detection.
-- `lib/profiles.sh`: Preset selection logic.
-- `lib/utils.sh`: Logging, colors, and shared constants.
-- `data/packages.sh`: Categorized list of supported software.
-- `logs/`: Directory for timestamped installation logs.
+## Terminal tests
 
-## 📦 Supported Package Managers
+With Python 3 and pexpect installed, run `python3 tests/terminal.py` from the
+checkout. The piped launch test serves local modules through a curl stub.
 
-Autopilot automatically detects and uses the native manager for your distro:
-- **APT**: Ubuntu, Debian, Mint, Pop!_OS
-- **DNF**: Fedora, RHEL, CentOS
-- **Pacman**: Arch, Manjaro, EndeavourOS
-- **Zypper**: OpenSUSE
-- **APK**: Alpine Linux
-- **XBPS**: Void Linux
-- **Flatpak**: Cross-distro support via Flathub
-
-## 📜 Requirements
-
-- **Bash 4.0+**
-- **tput** (Standard on almost all Linux environments)
-- **sudo** permissions (Requested only at start of installation)
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+[Contributing](CONTRIBUTING.md) · [MIT licence](LICENSE)

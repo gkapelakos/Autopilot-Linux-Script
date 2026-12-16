@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
 
+# Keep script input separate from keystrokes, including curl | bash.
+if [[ ! -t 1 || -z $TERM || $TERM == dumb ]] || ! { : </dev/tty; } 2>/dev/null; then
+    echo "Autopilot requires an interactive terminal." >&2
+    exit 1
+fi
+if ((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] < 402)); then
+    echo "Autopilot requires Bash 4.2 or newer." >&2
+    exit 1
+fi
 # --- Core Configuration ---
 VERSION="1.0.0"
 TITLE="Autopilot Linux Installer"
@@ -10,19 +19,20 @@ GITHUB_RAW="https://raw.githubusercontent.com/gkapelakos/Autopilot-Linux-Script/
 if [[ -n "${BASH_SOURCE[0]}" ]]; then
     SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 else
-    SCRIPT_DIR="$(pwd)"
+    SCRIPT_DIR=""
 fi
 
 load_module() {
     local path=$1
-    if [[ -f "$SCRIPT_DIR/$path" ]]; then
-        source "$SCRIPT_DIR/$path"
+    if [[ -n "$SCRIPT_DIR" ]]; then
+        source "$SCRIPT_DIR/$path" || exit 1
     else
-        # Fallback to remote if local file is missing (e.g. running via curl | bash)
+        # A piped launcher must ignore modules in the current directory.
         # We use a temporary file to avoid issues with some shells and source <()
-        local tmp_mod=$(mktemp)
+        local tmp_mod
+        tmp_mod=$(mktemp) || exit 1
         if curl -fsSL "$GITHUB_RAW/$path" -o "$tmp_mod"; then
-            source "$tmp_mod"
+            source "$tmp_mod" || { rm -f "$tmp_mod"; exit 1; }
             rm "$tmp_mod"
         else
             echo -e "\e[31mError: Failed to load module $path from $GITHUB_RAW\e[0m" >&2
@@ -46,183 +56,144 @@ declare -A SELECTED
 CURRENT_CAT_IDX=0
 CURRENT_ITEM_IDX=0
 SCROLL_OFFSET=0
-MENU_HEIGHT=12
 FLATPAK_INSTALLED=false
-RUNNING=true
 
-# --- Cleanup ---
-cleanup() {
-    tput cnorm; tput rmcup; stty echo
-    echo -e "\n${YELLOW}Exiting Autopilot. Goodbye!${RESET}"
-    log "INFO" "Session ended."
-    exit 0
+leave_menu() {
+    if [[ $in_menu == true ]]; then
+        stty "$saved_tty" </dev/tty
+        tput sgr0
+        tput cnorm
+        tput rmcup
+        in_menu=false
+    fi
 }
-trap cleanup SIGINT SIGTERM
 
-# --- Argument Parsing ---
-parse_args() {
-    while [[ "$#" -gt 0 ]]; do
-        case $1 in
+browse() {
+    local key tail
+    in_menu=true
+    tput smcup
+    tput civis
+    stty -echo || exit 1
+    while true; do
+        draw_ui
+        IFS= read -rsn1 key || exit 1
+        if [[ $key == "$KEY_ESC" ]]; then
+            IFS= read -rsn2 -t 0.15 tail || continue
+            key+=$tail
+        fi
+        case "$key" in
+            q|Q) exit 0 ;;
+        esac
+        [[ $too_small == true ]] && continue
+        case "$key" in
+            "$KEY_UP"|k) ((CURRENT_ITEM_IDX > 0)) && ((CURRENT_ITEM_IDX--)) ;;
+            "$KEY_DOWN"|j) ((CURRENT_ITEM_IDX + 1 < ${#apps[@]})) && ((CURRENT_ITEM_IDX++)) ;;
+            "$KEY_LEFT"|h|"$KEY_RIGHT"|l)
+                local step=1
+                [[ $key == "$KEY_LEFT" || $key == h ]] && step=-1
+                CURRENT_CAT_IDX=$(( (CURRENT_CAT_IDX + step + ${#cats[@]}) % ${#cats[@]} ))
+                CURRENT_ITEM_IDX=0
+                SCROLL_OFFSET=0 ;;
+            ' ') toggle_selection "${apps[CURRENT_ITEM_IDX]}" ;;
+            p|P) show_profiles_menu ;;
+            ''|$'\r') ((count)) && return 0 ;;
+        esac
+    done
+}
+
+review() {
+    local id answer
+    local -a native=() flatpaks=() actions=() skipped=()
+    for id in full-upgrade system-cleanup install-nerd-fonts flatpak-setup; do
+        [[ ${SELECTED[$id]} == true ]] && actions+=("$id")
+    done
+    for id in "${!SELECTED[@]}"; do
+        [[ ${SELECTED[$id]} == true ]] || continue
+        case "$id" in
+            full-upgrade|system-cleanup|install-nerd-fonts|flatpak-setup) continue ;;
+        esac
+        if is_installed "$id"; then
+            skipped+=("$id")
+        elif [[ $id == @(com|org|io|us|net).* ]]; then
+            flatpaks+=("$id")
+        else
+            native+=("$id")
+        fi
+    done
+
+    printf '\n%sAutopilot  /  %s  /  %s%s\n' "$BOLD" "$DISTRO_NAME" "$mode" "$RESET"
+    for id in "${actions[@]}"; do printf '  Action   %s\n' "${APP_NAMES[$id]}"; done
+    for id in "${native[@]}"; do printf '  %-8s %s\n' "$PKG_MGR" "$id"; done
+    for id in "${flatpaks[@]}"; do printf '  Flathub  %s\n' "$id"; done
+    for id in "${skipped[@]}"; do printf '  Skip     %s (installed)\n' "$id"; done
+
+    if ((${#flatpaks[@]})) && [[ $FLATPAK_INSTALLED != true && ${SELECTED[flatpak-setup]} != true ]]; then
+        echo "Select Flatpak setup first, or clear selections with P then 4."
+    elif [[ $DRY_RUN == true ]]; then
+        echo "Preview only. No packages changed."
+    elif ((${#actions[@]} + ${#native[@]} + ${#flatpaks[@]} == 0)); then
+        echo "Nothing to install."
+    else
+        read -rp "Apply these changes? [y/N] " answer || exit 1
+        [[ $answer == [yY] ]] || return 0
+        check_sudo
+        if apply_plan; then
+            echo "Changes applied."
+            SELECTED=()
+            check_flatpak_status
+        else
+            echo "Stopped at $task. Earlier changes may have applied." >&2
+            log ERROR "Failed: $task"
+        fi
+    fi
+    read -rp "Enter to return " answer || exit 1
+}
+
+# Uses the reviewed arrays from review(). Stop on the first failure.
+apply_plan() {
+    for task in "${actions[@]}"; do
+        printf '\n%s\n' "${APP_NAMES[$task]}"
+        case "$task" in
+            full-upgrade) run_system_upgrade ;;
+            system-cleanup) run_system_cleanup ;;
+            install-nerd-fonts) run_nerd_fonts_install ;;
+            flatpak-setup) run_flatpak_setup ;;
+        esac || return 1
+    done
+    if ((${#native[@]})); then
+        task="$PKG_MGR install"
+        install_native_packages "${native[@]}" || return 1
+    fi
+    for task in "${flatpaks[@]}"; do
+        install_flatpak_app "$task" || return 1
+    done
+    return 0
+}
+
+main() {
+    init_logging
+    for arg in "$@"; do
+        case "$arg" in
             --debug) DEBUG_MODE=true ;;
             --dry-run) DRY_RUN=true ;;
-            --update) check_for_updates ;;
-            *) echo "Unknown parameter: $1"; exit 1 ;;
+            --update) check_for_updates; return ;;
+            *) error_exit "Unknown option: $arg" ;;
         esac
-        shift
     done
-}
-
-# --- Globals & State ---
-main() {
-    parse_args "$@"
-    init_logging
+    mode=LIVE
+    [[ $DRY_RUN == true ]] && mode=PREVIEW
+    saved_tty=$(stty -g) || exit 1
+    trap leave_menu EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     get_distro_info
-    check_sudo
     detect_pkg_manager
     check_flatpak_status
-    
     while true; do
-        RUNNING=true
-        tput smcup; tput civis; stty -echo
-        clear
-        
-        while [[ "$RUNNING" == "true" ]]; do
-            draw_ui
-            
-            local key=""
-            IFS= read -rsn1 k || true
-            key="$k"
-            
-            if [[ -z "$key" ]]; then key="ENTER"; fi
-            if [[ "$key" == "$KEY_ENTER_CR" || "$key" == "$KEY_ENTER_LF" ]]; then key="ENTER"; fi
-            if [[ "$key" == "$KEY_ESC" ]]; then
-                read -rsn2 -t 0.001 k2 || true
-                key="$key$k2"
-            fi
-    
-            case "$key" in
-                "$KEY_UP")
-                    if ((CURRENT_ITEM_IDX > 0)); then ((CURRENT_ITEM_IDX--)); fi ;;
-                "$KEY_DOWN")
-                    local cats=($(get_visible_categories))
-                    local active_cat="${cats[$CURRENT_CAT_IDX]}"
-                    local apps=(${CATEGORY_APPS["$active_cat"]})
-                    if ((CURRENT_ITEM_IDX < ${#apps[@]} - 1)); then ((CURRENT_ITEM_IDX++)); fi ;;
-                "$KEY_LEFT")
-                    local cats=($(get_visible_categories))
-                    if ((CURRENT_CAT_IDX > 0)); then ((CURRENT_CAT_IDX--)); else CURRENT_CAT_IDX=$((${#cats[@]} - 1)); fi
-                    CURRENT_ITEM_IDX=0; SCROLL_OFFSET=0 ;;
-                "$KEY_RIGHT")
-                    local cats=($(get_visible_categories))
-                    if ((CURRENT_CAT_IDX < ${#cats[@]} - 1)); then ((CURRENT_CAT_IDX++)); else CURRENT_CAT_IDX=0; fi
-                    CURRENT_ITEM_IDX=0; SCROLL_OFFSET=0 ;;
-                "$KEY_SPACE")
-                    local cats=($(get_visible_categories))
-                    local active_cat="${cats[$CURRENT_CAT_IDX]}"
-                    local apps=(${CATEGORY_APPS["$active_cat"]})
-                    if [[ ${#apps[@]} -gt 0 ]]; then toggle_selection "${apps[$CURRENT_ITEM_IDX]}"; fi ;;
-                "p"|"P") show_profiles_menu ;;
-                "ENTER") RUNNING=false ;;
-                "q"|"Q") cleanup ;;
-            esac
-        done
-    
-        # Exit TUI for Installation Phase
-        tput cnorm; tput rmcup; stty echo
-        
-        # --- Installation Phase ---
-        clear
-        echo -e "${BOLD}${CYAN}Initializing Deployment Phase...${RESET}\n"
-    
-        # Step Calculation
-        local total_steps=0
-        local current_step=0
-        
-        if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then ((total_steps++)); fi
-        if [[ "${SELECTED["system-cleanup"]:-false}" == "true" ]]; then ((total_steps++)); fi
-        if [[ "${SELECTED["install-nerd-fonts"]:-false}" == "true" ]]; then ((total_steps++)); fi
-        if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then ((total_steps+=2)); fi
-        
-        local native_to_install=()
-        local fp_to_install=()
-        
-        for app in "${!SELECTED[@]}"; do
-            if [[ "${SELECTED[$app]}" == "true" ]]; then
-                if [[ "$app" == "full-upgrade" || "$app" == "system-cleanup" || "$app" == "install-nerd-fonts" || "$app" == "flatpak-setup" ]]; then
-                    continue
-                fi
-                
-                # Check if already installed
-                if is_installed "$app"; then
-                    log "INFO" "$app is already installed. Skipping."
-                    continue
-                fi
-
-                if [[ "$app" == com.* || "$app" == org.* || "$app" == net.* || "$app" == io.* || "$app" == us.* ]]; then
-                    fp_to_install+=("$app")
-                    ((total_steps++))
-                else
-                    native_to_install+=("$app")
-                fi
-            fi
-        done
-        
-        if [[ ${#native_to_install[@]} -gt 0 ]]; then ((total_steps++)); fi
-
-        if [[ $total_steps -eq 0 ]]; then
-            echo -e "${YELLOW}No new software selected or everything is already installed.${RESET}"
-            read -rsn1 -p "Press any key to return..."
-            continue
-        fi
-
-        # 1. System Actions
-        if [[ "${SELECTED["full-upgrade"]:-false}" == "true" ]]; then
-            ((current_step++))
-            draw_progress $current_step $total_steps "System Upgrade"
-            run_system_upgrade
-        fi
-
-        if [[ "${SELECTED["system-cleanup"]:-false}" == "true" ]]; then
-            ((current_step++))
-            draw_progress $current_step $total_steps "System Cleanup"
-            run_system_cleanup
-        fi
-
-        if [[ "${SELECTED["install-nerd-fonts"]:-false}" == "true" ]]; then
-            ((current_step++))
-            draw_progress $current_step $total_steps "Installing Nerd Fonts"
-            run_nerd_fonts_install
-        fi
-        
-        if [[ "${SELECTED["flatpak-setup"]:-false}" == "true" ]]; then
-            ((current_step++))
-            draw_progress $current_step $total_steps "Installing Flatpak"
-            run_flatpak_setup
-            ((current_step++))
-            draw_progress $current_step $total_steps "Adding Flathub"
-        fi
-    
-        # 2. Native Apps
-        if [[ ${#native_to_install[@]} -gt 0 ]]; then
-            ((current_step++))
-            draw_progress $current_step $total_steps "Installing Native Apps (${#native_to_install[@]})"
-            install_native_packages "${native_to_install[@]}"
-        fi
-    
-        # 3. Flatpak Apps
-        for app in "${fp_to_install[@]}"; do
-            ((current_step++))
-            local name="${APP_NAMES[$app]:-$app}"
-            draw_progress $current_step $total_steps "Installing $name (Flatpak)"
-            install_flatpak_app "$app"
-        done
-    
-        draw_progress $total_steps $total_steps "All Tasks Completed!"
-        echo -e "\n\n${BOLD}${GREEN}Deployment finished successfully.${RESET}"
-        
-        SELECTED=()
-        read -rsn1 -p "Press any key to return to menu..."
+        browse
+        leave_menu
+        review
     done
 }
 
-main "$@"
+main "$@" </dev/tty
